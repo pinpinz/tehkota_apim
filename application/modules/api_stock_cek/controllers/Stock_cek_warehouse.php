@@ -75,7 +75,7 @@ class Stock_cek_warehouse extends REST_Controller
                             join warehouse w on wps.Warehouse=w.id
 
                           where 
-                            wps.Balance_last_in <= now() AND
+                            wps.Balance_last_in <= now()
                             AND w.id = '$cmbWarehouse'
                             AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
                           group by p.id, w.id    
@@ -218,8 +218,8 @@ class Stock_cek_warehouse extends REST_Controller
       $query2 = "SELECT  
                   p.id, ifnull(p.parent_id,0) as parent_id, p.product_barcode, p.file_media_barcode, p.product_category_parent, p.product_category, p.product_unit, p.product_type,
                   p.name, p.diskripsi, p.published, p.is_sall_to_outlet, 
-                  (ifnull(tvcpa.up_price,0) + p.price) as price, (ifnull(tvcpa.up_sell_price,0) + p.sell_price) as sell_price, 
-                  (ifnull(tvcpa.up_sell_price_online,0) + p.sell_price_online) as sell_price_online, p.qty_conv_cup, p.qty_conv_biang, p.qty_conv_bubuk,
+                  (ifnull(vpcpa.up_price,0) + p.price) as price, (ifnull(vpcpa.up_sell_price,0) + p.sell_price) as sell_price, 
+                  (ifnull(vpcpa.up_sell_price_online,0) + p.sell_price_online) as sell_price_online, p.qty_conv_cup, p.qty_conv_biang, p.qty_conv_bubuk,
                   p.created_user_id, p.created_date, p.edited_user_id, p.edited_date,
                    t.ItemCode, t.ItemName, 
                    CASE
