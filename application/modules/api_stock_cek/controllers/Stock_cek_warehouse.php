@@ -56,7 +56,7 @@ class Stock_cek_warehouse extends REST_Controller
                              WHERE id in (SELECT MAX(id) FROM warehouse_product_stock_cutoff))";
 
       $queryB2 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as
-                  select ItemCode, ItemName, ifnull(sum(Beginning+Debit-Credit),0) as Balance
+                  select ItemCode, ItemName, WarehouseCode, ifnull(sum(Beginning+Debit-Credit),0) as Balance
                       FROM (
                          
                       select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
