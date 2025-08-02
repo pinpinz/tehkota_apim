@@ -49,18 +49,9 @@ class Stock_cek_outlet extends REST_Controller
       $cmbitemID = $product;
       $cmbitemcategoryID = $product_category_id;
           
-          $query0 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp_vcpa as 
-                  select vpcpa.* 
-                    from outlet o 
-                     join reg_districts rd on o.id_district=rd.id
-                     join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies
-                   where o.id ='".$outlet."'";
-
-          $this->m_model->execSQL($query0);
-          
 
       $queryA = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as
-                  select ItemCode, ItemName, ifnull(sum(Beginning+Debit-Credit),0) as Balance
+                  select ItemCode, ItemName, WarehouseCode, ifnull(sum(Beginning+Debit-Credit),0) as Balance
                       FROM (
                          
                       select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
@@ -81,11 +72,9 @@ class Stock_cek_outlet extends REST_Controller
                                 join outlet o on o.id=ops.Outlet
 
                               where 
-                                 STR_TO_DATE(ops.Balance_last_in, '%Y-%m-%d %H:%i:%s') <= now() AND
-                                 o.id = '$cmbWarehouse' AND
-                                 CASE
-                                    WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                                 END
+                                 ops.Balance_last_in <= now() AND
+                                 AND o.id = '$cmbWarehouse'
+                                 AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
                               group by p.id, o.id                                        
 
                           UNION ALL 
@@ -109,17 +98,18 @@ class Stock_cek_outlet extends REST_Controller
                                 left join outlet_product_stock_onlycaseso ops on ops.ItemCode=p.id and ops.Outlet=o.id
                               where 
                                  id.Void = 0 AND
-                                 CASE 
-                                   WHEN ifnull(ops.Balance_last_in,0) != 0 THEN
-                                    STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') > ops.Balance_last_in AND STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= now()
-                                   else
-                                    STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= now()
-                                 END
-                                 AND   
-                                 o.id = '$cmbWarehouse' AND
-                                 CASE
-                                    WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                                 END
+                                 (
+                                      (IFNULL(ops.Balance_last_in, 0) != 0 
+                                          AND id.Date > ops.Balance_last_in 
+                                          AND id.Date <= NOW()
+                                      )
+                                      OR 
+                                      (IFNULL(ops.Balance_last_in, 0) = 0 
+                                          AND id.Date <= NOW()
+                                      )
+                                  )
+                                  AND o.id = '$cmbWarehouse'
+                                  AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
                               group by p.id, o.id
 
                           UNION ALL 
@@ -138,17 +128,18 @@ class Stock_cek_outlet extends REST_Controller
                               left join outlet_product_stock_onlycaseso ops on ops.ItemCode=p.id and ops.Outlet=o.id
                             where 
                                it.Void = 0 AND
-                               CASE 
-                                 WHEN ifnull(ops.Balance_last_in,0) != 0 THEN 
-                                   STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') > ops.Balance_last_in AND STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') <= now()
-                                 else
-                                   STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') <= now()
-                                END
-                                AND  
-                               o.id = '$cmbWarehouse' AND
-                                 CASE
-                                    WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                                 END
+                                (
+                                    (IFNULL(ops.Balance_last_in, 0) != 0 
+                                        AND it.Date > ops.Balance_last_in 
+                                        AND it.Date <= NOW()
+                                    )
+                                    OR 
+                                    (IFNULL(ops.Balance_last_in, 0) = 0 
+                                        AND it.Date <= NOW()
+                                    )
+                                )
+                                AND o.id = '$cmbWarehouse'
+                                AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
                               group by p.id, o.id 
 
                           UNION ALL
@@ -174,17 +165,18 @@ class Stock_cek_outlet extends REST_Controller
                               where 
                                  /*REVIEW YA..*/
                                  mao.submission_accepted = 1 AND
-                                CASE 
-                                  WHEN ifnull(ops.Balance_last_in,0) != 0 THEN
-                                    STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') > ops.Balance_last_in AND STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') <= now()
-                                  else
-                                     STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') <= now()
-                                END
-                                AND 
-                                 o.id = '$cmbWarehouse' AND
-                                 CASE
-                                    WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                                 END
+                                  (
+                                      (IFNULL(ops.Balance_last_in, 0) != 0 
+                                          AND mao.shipping_arrival_date > ops.Balance_last_in 
+                                          AND mao.shipping_arrival_date <= NOW()
+                                      )
+                                      OR 
+                                      (IFNULL(ops.Balance_last_in, 0) = 0 
+                                          AND mao.shipping_arrival_date <= NOW()
+                                      )
+                                  )
+                                  AND o.id = '$cmbWarehouse'
+                                  AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')  
                               group by p.id, o.id
 
                            UNION ALL
@@ -213,17 +205,18 @@ class Stock_cek_outlet extends REST_Controller
                              where 
                                
                                aopol.step = 1 AND opo.doctype='PO' and ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                                CASE 
-                                 WHEN ifnull(ops.Balance_last_in,0) != 0 THEN
-                                   STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') > ops.Balance_last_in AND STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') <= now() 
-                                 else
-                                   STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') <= now()
-                                END
-                                AND 
-                               o.id = '$cmbWarehouse' AND
-                              CASE
-                               WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                              END 
+                               (
+                                    (IFNULL(ops.Balance_last_in, 0) != 0 
+                                        AND opol.po_received_date > ops.Balance_last_in 
+                                        AND opol.po_received_date <= NOW()
+                                    )
+                                    OR 
+                                    (IFNULL(ops.Balance_last_in, 0) = 0 
+                                        AND opol.po_received_date <= NOW()
+                                    )
+                                )
+                                AND o.id = '$cmbWarehouse'
+                                AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')  
                                group by p.id, o.id
                                
                         /*====================================================================================*/
@@ -242,7 +235,7 @@ class Stock_cek_outlet extends REST_Controller
                              WHERE id in (SELECT MAX(id) FROM outlet_product_stock_cutoff))";
 
       $queryB2 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as
-                  select ItemCode, ItemName, ifnull(sum(Beginning+Debit-Credit),0) as Balance
+                  select ItemCode, ItemName, WarehouseCode, ifnull(sum(Beginning+Debit-Credit),0) as Balance
                       FROM (
                          
                       select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
@@ -262,11 +255,9 @@ class Stock_cek_outlet extends REST_Controller
                             join outlet o on o.id=ops.Outlet
 
                           where 
-                             STR_TO_DATE(ops.Balance_last_in, '%Y-%m-%d %H:%i:%s') <= now() AND
-                             o.id = '$cmbWarehouse' AND
-                             CASE
-                                WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                             END
+                            ops.Balance_last_in <= now() AND
+                            AND o.id = '$cmbWarehouse'
+                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
                           group by p.id, o.id
 
                       UNION ALL 
@@ -289,17 +280,18 @@ class Stock_cek_outlet extends REST_Controller
                             join outlet o on o.id=id.WarehouseID
                           where 
                              id.Void = 0 AND
-                              CASE 
-                                 WHEN ifnull(@Balance_last_in,0) != 0 THEN
-                                   STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') > @Balance_last_in AND STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= now() 
-                                 else
-                                   STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= now()
-                              END
-                             AND
-                             o.id = '$cmbWarehouse' AND
-                             CASE
-                                WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                             END
+                              (
+                                  (IFNULL(@Balance_last_in, 0) != 0 
+                                      AND id.Date > @Balance_last_in 
+                                      AND id.Date <= NOW()
+                                  )
+                                  OR 
+                                  (IFNULL(@Balance_last_in, 0) = 0 
+                                      AND id.Date <= NOW()
+                                  )
+                              )
+                              AND o.id = '$cmbWarehouse'
+                              AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')  
                           group by p.id, o.id
 
                       UNION ALL 
@@ -317,17 +309,18 @@ class Stock_cek_outlet extends REST_Controller
                           JOIN outlet o on itd.WarehouseID=o.id
                         where 
                            it.Void = 0 AND 
-                            CASE 
-                                 WHEN ifnull(@Balance_last_in,0) != 0 THEN
-                                   STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') > @Balance_last_in AND STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') <= now() 
-                                 else
-                                   STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') <= now()
-                            END
-                           AND
-                           o.id = '$cmbWarehouse' AND
-                             CASE
-                                WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                             END
+                            (
+                                (IFNULL(@Balance_last_in, 0) != 0 
+                                    AND it.Date > @Balance_last_in 
+                                    AND it.Date <= NOW()
+                                )
+                                OR 
+                                (IFNULL(@Balance_last_in, 0) = 0 
+                                    AND it.Date <= NOW()
+                                )
+                            )
+                            AND o.id = '$cmbWarehouse'
+                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')  
                           group by p.id, o.id 
 
                       UNION ALL
@@ -352,17 +345,18 @@ class Stock_cek_outlet extends REST_Controller
                           where 
                              /*REVIEW YA..*/
                              mao.submission_accepted = 1 AND
-                             CASE 
-                                 WHEN ifnull(@Balance_last_in,0) != 0 THEN
-                                   STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') > @Balance_last_in AND STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') <= now() 
-                                 else
-                                   STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') <= now()
-                             END
-                             AND
-                             o.id = '$cmbWarehouse' AND
-                             CASE
-                                WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                             END
+                             (
+                                  (IFNULL(@Balance_last_in, 0) != 0 
+                                      AND mao.shipping_arrival_date > @Balance_last_in 
+                                      AND mao.shipping_arrival_date <= NOW()
+                                  )
+                                  OR 
+                                  (IFNULL(@Balance_last_in, 0) = 0 
+                                      AND mao.shipping_arrival_date <= NOW()
+                                  )
+                              )
+                              AND o.id = '$cmbWarehouse'
+                              AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')  
                           group by p.id, o.id
 
                        UNION ALL
@@ -390,17 +384,18 @@ class Stock_cek_outlet extends REST_Controller
                          where 
                            
                            aopol.step = 1 AND opo.doctype='PO' and ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                            CASE 
-                                 WHEN ifnull(@Balance_last_in,0) != 0 THEN
-                                   STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') > @Balance_last_in AND STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') <= now() 
-                                 else
-                                   STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') <= now()
-                            END
-                           AND
-                           o.id = '$cmbWarehouse' AND
-                          CASE
-                           WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                          END 
+                             (
+                                  (IFNULL(@Balance_last_in, 0) != 0 
+                                      AND opol.po_received_date > @Balance_last_in 
+                                      AND opol.po_received_date <= NOW()
+                                  )
+                                  OR 
+                                  (IFNULL(@Balance_last_in, 0) = 0 
+                                      AND opol.po_received_date <= NOW()
+                                  )
+                              )
+                              AND o.id = '$cmbWarehouse'
+                              AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
                            group by p.id, o.id
              
                        UNION ALL 
@@ -420,19 +415,20 @@ class Stock_cek_outlet extends REST_Controller
                            join cash_reg cr on tti.cash_register_id=cr.id
                            JOIN outlet o on cr.outlet_id=o.id
                          where 
-                            CASE 
-                                 WHEN ifnull(@Balance_last_in,0) != 0 THEN
-                                   STR_TO_DATE(tti.transaction_date, '%Y-%m-%d %H:%i:%s') > @Balance_last_in AND STR_TO_DATE(tti.transaction_date, '%Y-%m-%d %H:%i:%s') <= now() 
-                                 else
-                                   STR_TO_DATE(tti.transaction_date, '%Y-%m-%d %H:%i:%s') <= now()
-                            END
-                           AND
                            /*SUDAH ADA FILTER VOID TRANSAKSI*/
-                           tti.is_refound = 0 AND
-                           o.id = '$cmbWarehouse' AND
-                          CASE
-                           WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                          END
+                            tti.is_refound = 0 AND
+                              (
+                                  (IFNULL(@Balance_last_in, 0) != 0 
+                                      AND tti.transaction_date > @Balance_last_in 
+                                      AND tti.transaction_date <= NOW()
+                                  )
+                                  OR 
+                                  (IFNULL(@Balance_last_in, 0) = 0 
+                                      AND tti.transaction_date <= NOW()
+                                  )
+                              )
+                              AND o.id = '$cmbWarehouse'
+                              AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
                            group by p.id, o.id                                            
                                   
                       ) as x 
@@ -453,60 +449,43 @@ class Stock_cek_outlet extends REST_Controller
                     
       
       $query2 = "SELECT  
-                  p.id, p.product_barcode, p.file_media_barcode, p.product_category_parent, p.product_category, p.product_unit, p.product_type,
-                  p.name, p.diskripsi, p.published, p.is_sall_to_outlet, 
-                  (ifnull(tvcpa.up_price,0) + p.price) as price,
-                 
-                 CASE
-                  WHEN
-                    '$shipment' = null or '$shipment' = '' then   
-                   (ifnull(tvcpa.up_sell_price,0) + p.sell_price)
-                  WHEN 
-                   '$shipment' = 'take_away' then 
-                   (ifnull(tvcpa.up_sell_price,0) + p.sell_price)
-                  WHEN 
-                   '$shipment' != 'take_away' then 
-                   (ifnull(tvcpa.up_sell_price_online,0) + p.sell_price_online)
-                 END as sell_price,  
-                  
-                  (ifnull(tvcpa.up_sell_price_online,0) + p.sell_price_online) as sell_price_online,
+                   p.id, p.product_barcode, p.file_media_barcode, p.product_category_parent, p.product_category, p.product_unit, p.product_type,
+                   p.name, p.diskripsi, p.published, p.is_sall_to_outlet, 
+                   (IFNULL(vpcpa.up_price,0) + p.price) AS price,
 
-                  p.qty_conv_cup, p.qty_conv_biang, p.qty_conv_bubuk, p.qty_conv_makanan,
-                  p.created_user_id, p.created_date, p.edited_user_id, p.edited_date, 
-                  t.ItemCode, t.ItemName, 
-                  CASE
-                    WHEN 
-                     p.product_type = 'biang teh' THEN 1000000
-                    WHEN 
-                     p.product_type = 'etc' THEN 1000000  
-                    ELSE
-                      ifnull(t.Balance,0)
-                  END as Balance,  
-                  pc.product_category_name, pc.non_stock, 
-                  concat('".root_image()."', pm.image_media) as image_media, 
-                  concat('".root_image()."', pm.image_media_outlet) as image_media_outlet, 
-                  pm.image_media_file_type 
-                    FROM product p 
-                    LEFT JOIN product_category pc on p.product_category = pc.id
-                    LEFT JOIN product_media pm on pm.product_id = p.id 
-                    LEFT JOIN Temp t on t.ItemCode = p.id
-                    LEFT JOIN Temp_vcpa tvcpa on (tvcpa.product_category = p.product_category or tvcpa.product_id = p.id)
-                    WHERE p.published = 1 and p.is_sall_to_outlet = 1 and
-                    CASE
-                            WHEN '".$is_sall_only_promo."' != '' or '".$is_sall_only_promo."' != null  THEN p.is_sall_only_promo_outlet = '$is_sall_only_promo' ELSE p.is_sall_only_promo_outlet = p.is_sall_only_promo_outlet 
-                    END
-                      AND
-                    CASE
-                            WHEN '".$search."' != '' or '".$search."' != null  THEN p.name like '%$search%' ELSE p.name=p.name 
-                    END
-                      AND
-                    CASE
-                            WHEN '".$cmbitemID."' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                    END
-                      AND
-                    CASE
-                        WHEN '".$cmbitemcategoryID."' != '' THEN pc.id = '$cmbitemcategoryID' ELSE pc.id=pc.id 
-                    END";                      
+                   CASE
+                       WHEN '$shipment' = '' OR '$shipment' IS NULL OR '$shipment' = 'take_away' 
+                           THEN IFNULL(vpcpa.up_sell_price,0) + p.sell_price
+                       ELSE IFNULL(vpcpa.up_sell_price_online,0) + p.sell_price_online
+                   END AS sell_price,  
+
+                   (IFNULL(vpcpa.up_sell_price_online,0) + p.sell_price_online) AS sell_price_online,
+
+                   p.qty_conv_cup, p.qty_conv_biang, p.qty_conv_bubuk, p.qty_conv_makanan,
+                   p.created_user_id, p.created_date, p.edited_user_id, p.edited_date, 
+                   t.ItemCode, t.ItemName, 
+                   CASE
+                       WHEN p.product_type IN ('biang teh','etc') THEN 1000000
+                       ELSE IFNULL(t.Balance,0)
+                   END AS Balance,
+                   pc.product_category_name, pc.non_stock, 
+                   concat('".root_image()."', pm.image_media) as image_media, 
+                   concat('".root_image()."', pm.image_media_outlet) as image_media_outlet, 
+                   pm.image_media_file_type 
+                     FROM product p 
+                     LEFT JOIN product_category pc on p.product_category = pc.id
+                     LEFT JOIN product_media pm on pm.product_id = p.id 
+                     LEFT JOIN Temp t on t.ItemCode = p.id                    
+                     left join outlet o on t.WarehouseCode=o.id
+                     left join reg_districts rd on o.id_district=rd.id
+                     left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
+
+                     WHERE p.published = 1 
+                       AND p.is_sall_to_outlet = 1
+                       AND ('$is_sall_only_promo' = '' OR p.is_sall_only_promo_outlet = '$is_sall_only_promo')
+                       AND ('$search' = '' OR p.name LIKE CONCAT('%','$search','%'))
+                       AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
+                       AND ('$cmbitemcategoryID' = '' OR pc.id = '$cmbitemcategoryID')";                      
       
     
       
@@ -514,9 +493,6 @@ class Stock_cek_outlet extends REST_Controller
          
           $sql5 = "DROP TABLE Temp";
           $this->m_model->execSQL($sql5);
-
-          $sql6 = "DROP TABLE Temp_vcpa";
-          $this->m_model->execSQL($sql6);
    
     }
   
