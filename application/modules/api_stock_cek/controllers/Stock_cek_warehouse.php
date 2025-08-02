@@ -48,15 +48,6 @@ class Stock_cek_warehouse extends REST_Controller
       $cmbWarehouse = $warehouse;
       $cmbitemID = $product;
       $cmbitemcategoryID = $product_category_id;
-
-          $query0 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp_vcpa as 
-                  select vpcpa.* 
-                    from outlet o 
-                     join reg_districts rd on o.id_district=rd.id
-                     join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies
-                   where o.id ='".$outlet."'";
-
-          $this->m_model->execSQL($query0);
       
 
       $queryB1 = "SET @Balance_last_in =
@@ -84,11 +75,9 @@ class Stock_cek_warehouse extends REST_Controller
                             join warehouse w on wps.Warehouse=w.id
 
                           where 
-                             STR_TO_DATE(wps.Balance_last_in, '%Y-%m-%d %H:%i:%s') <= now() AND
-                             w.id = '$cmbWarehouse' AND
-                             CASE
-                                WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                             END
+                            wps.Balance_last_in <= now() AND
+                            AND w.id = '$cmbWarehouse'
+                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
                           group by p.id, w.id    
                       
                       UNION ALL
@@ -107,18 +96,19 @@ class Stock_cek_warehouse extends REST_Controller
                            join product p on wp.product_id = p.id
                            join warehouse w on wp.warehouse_id=w.id
                         where 
-                          wp.is_active = 1 AND 
-                           CASE 
-                                 WHEN ifnull(@Balance_last_in,0) != 0 THEN
-                                   STR_TO_DATE(wp.arrival_date, '%Y-%m-%d %H:%i:%s') > @Balance_last_in AND STR_TO_DATE(wp.arrival_date, '%Y-%m-%d %H:%i:%s') <= now()
-                                 else
-                                   STR_TO_DATE(wp.arrival_date, '%Y-%m-%d %H:%i:%s') <= now()
-                           END
-                          AND
-                          w.id = '$cmbWarehouse' AND
-                          CASE
-                           WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                          END
+                          wp.is_active = 1 AND
+                            (
+                                (IFNULL(@Balance_last_in, 0) != 0 
+                                    AND wp.arrival_date > @Balance_last_in 
+                                    AND wp.arrival_date <= NOW()
+                                )
+                                OR 
+                                (IFNULL(@Balance_last_in, 0) = 0 
+                                    AND wp.arrival_date <= NOW()
+                                )
+                            )
+                            AND w.id = '$cmbWarehouse'
+                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')  
                         group by p.id, w.id
 
                       UNION ALL
@@ -139,18 +129,18 @@ class Stock_cek_warehouse extends REST_Controller
                          where 
                            ( (opo.doctype = 'PR') OR (opo.doctype = 'PO') ) AND
                             ifnull(aopof.step,0) != 2 AND
-                             CASE 
-                                 WHEN ifnull(@Balance_last_in,0) != 0 THEN
-                                   STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') > @Balance_last_in AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') <= now()
-                                 else
-                                   STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') <= now()
-                             END
-                            AND
-                           /*OPSINYA NANTI BISA DICEK KETIKA ADA PO SEBELUM DI VERIFIKASI MAKA STOK YANG DILIHAT DI OUTLET SUDAH TERPOTONG*/
-                           w.id = '$cmbWarehouse' AND
-                           CASE
-                            WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                           END
+                            (
+                                (IFNULL(@Balance_last_in, 0) != 0 
+                                    AND opo.purchase_date > @Balance_last_in 
+                                    AND opo.purchase_date <= NOW()
+                                )
+                                OR 
+                                (IFNULL(@Balance_last_in, 0) = 0 
+                                    AND opo.purchase_date <= NOW()
+                                )
+                            )
+                            AND w.id = '$cmbWarehouse'
+                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
                           group by p.id, w.id   
 
                       
@@ -168,17 +158,18 @@ class Stock_cek_warehouse extends REST_Controller
                           JOIN warehouse w on itd.WarehouseID=w.id
                         where 
                            itd.Void = 0 AND 
-                            CASE 
-                                 WHEN ifnull(@Balance_last_in,0) != 0 THEN
-                                   STR_TO_DATE(itd.Date, '%Y-%m-%d %H:%i:%s') > @Balance_last_in AND STR_TO_DATE(itd.Date, '%Y-%m-%d %H:%i:%s') <= now()
-                                 else
-                                   STR_TO_DATE(itd.Date, '%Y-%m-%d %H:%i:%s') <= now()
-                            END
-                           AND
-                           w.id = '$cmbWarehouse' AND
-                           CASE
-                            WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                           END
+                           (
+                                (IFNULL(@Balance_last_in, 0) != 0 
+                                    AND itd.Date > @Balance_last_in 
+                                    AND itd.Date <= NOW()
+                                )
+                                OR 
+                                (IFNULL(@Balance_last_in, 0) = 0 
+                                    AND itd.Date <= NOW()
+                                )
+                            )
+                            AND w.id = '$cmbWarehouse'
+                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
                           group by p.id, w.id 
 
 
@@ -199,18 +190,18 @@ class Stock_cek_warehouse extends REST_Controller
                       where 
                          /*REVIEW YA..*/
                          mao.submission_accepted = 1 AND
-                            CASE 
-                                 WHEN ifnull(@Balance_last_in,0) != 0 THEN
-                                   STR_TO_DATE(mao.order_date, '%Y-%m-%d %H:%i:%s') > @Balance_last_in AND STR_TO_DATE(mao.order_date, '%Y-%m-%d %H:%i:%s') <= now()
-                                 else
-                                   STR_TO_DATE(mao.order_date, '%Y-%m-%d %H:%i:%s') <= now()
-                            END
-                            
-                          AND
-                         w.id = '$cmbWarehouse' AND
-                         CASE
-                            WHEN '$cmbitemID' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                         END
+                         (
+                              (IFNULL(@Balance_last_in, 0) != 0 
+                                  AND mao.order_date > @Balance_last_in 
+                                  AND mao.order_date <= NOW()
+                              )
+                              OR 
+                              (IFNULL(@Balance_last_in, 0) = 0 
+                                  AND mao.order_date <= NOW()
+                              )
+                          )
+                          AND w.id = '$cmbWarehouse'
+                          AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
                         group by p.id, w.id 
                                                  
                                   
@@ -242,40 +233,42 @@ class Stock_cek_warehouse extends REST_Controller
                     LEFT JOIN product_category pc on p.product_category = pc.id
                     LEFT JOIN product_media pm on pm.product_id = p.id 
                     LEFT JOIN Temp t on t.ItemCode = p.id
-                    LEFT JOIN Temp_vcpa tvcpa on (tvcpa.product_category = p.product_category or tvcpa.product_id = p.id)
-                    WHERE p.published = 1 and
-                    CASE
-                            WHEN '".$is_additional."' != '' or '".$is_additional."' != null  THEN (ifnull(p.is_additional,0) = 0 or p.is_additional = '$is_additional') 
-                            ELSE 
-                            ifnull(p.is_additional,0) = 0
-                    END
-                      AND
-                    CASE
-                            WHEN '".$is_sall_only_promo."' != '' or '".$is_sall_only_promo."' != null  THEN (ifnull(p.is_sall_only_promo_ro,0) = 0 or p.is_sall_only_promo_ro = '$is_sall_only_promo')
-                            ELSE 
-                            ifnull(p.is_sall_only_promo_ro,0) = 0 
-                    END
-                      AND
-                    CASE
-                            WHEN '".$search."' != '' or '".$search."' != null  THEN p.name like '%$search%' ELSE p.name=p.name 
-                    END
-                      AND
-                    CASE
-                            WHEN '".$cmbitemID."' != '' THEN p.id = '$cmbitemID' ELSE p.id=p.id 
-                    END
-                      AND
-                    CASE
-                        WHEN '".$cmbitemcategoryID."' != '' THEN pc.id = '$cmbitemcategoryID' ELSE pc.id=pc.id 
-                    END";                      
+                    left join outlet o on t.WarehouseCode=o.id
+                    left join reg_districts rd on o.id_district=rd.id
+                    left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
+
+                    WHERE p.published = 1
+                      AND (
+                          '$is_additional' = '' 
+                          OR '$is_additional' IS NULL
+                          OR IFNULL(p.is_additional, 0) = 0
+                          OR p.is_additional = '$is_additional'
+                      )
+                      AND (
+                          '$is_sall_only_promo' = '' 
+                          OR '$is_sall_only_promo' IS NULL
+                          OR IFNULL(p.is_sall_only_promo_ro, 0) = 0
+                          OR p.is_sall_only_promo_ro = '$is_sall_only_promo'
+                      )
+                      AND (
+                          '$search' = '' 
+                          OR '$search' IS NULL
+                          OR p.name LIKE CONCAT('%', '$search', '%')
+                      )
+                      AND (
+                          '$cmbitemID' = '' 
+                          OR p.id = '$cmbitemID'
+                      )
+                      AND (
+                          '$cmbitemcategoryID' = '' 
+                          OR pc.id = '$cmbitemcategoryID'
+                      )";                      
     
       
           $result = $this->m_model->execSQL($query2)->result_array();
          
           $sql5 = "DROP TABLE Temp";
           $this->m_model->execSQL($sql5);
-
-          $sql6 = "DROP TABLE Temp_vcpa";
-          $this->m_model->execSQL($sql6);
           
    
     }
