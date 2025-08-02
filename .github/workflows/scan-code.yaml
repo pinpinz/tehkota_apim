@@ -1,0 +1,25 @@
+name: SonarQube Scan
+
+on:
+  workflow_dispatch:
+
+jobs:
+  sonarqube:
+    runs-on: ubuntu-latest
+    container:
+      image: sonarsource/sonar-scanner-cli
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Generate file properties
+        run : |
+          echo "sonar.projectKey=${GITHUB_REPOSITORY#*/}" > sonar-project.properties
+          echo "sonar.projectName=${GITHUB_REPOSITORY#*/}" >> sonar-project.properties
+          echo "sonar.sources=*" >> sonar-project.properties
+          echo "sonar.host.url=${{secrets.SONAR_HOST}}" >> sonar-project.properties
+          echo "sonar.login=${{secrets.SONAR_TOKEN}}" >> sonar-project.properties
+
+      - name: Run SonarScanner
+        run: sonar-scanner
