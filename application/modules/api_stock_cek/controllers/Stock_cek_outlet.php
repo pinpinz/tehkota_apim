@@ -72,7 +72,7 @@ class Stock_cek_outlet extends REST_Controller
                                 join outlet o on o.id=ops.Outlet
 
                               where 
-                                 ops.Balance_last_in <= now() AND
+                                 ops.Balance_last_in <= now()
                                  AND o.id = '$cmbWarehouse'
                                  AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
                               group by p.id, o.id                                        
@@ -255,7 +255,7 @@ class Stock_cek_outlet extends REST_Controller
                             join outlet o on o.id=ops.Outlet
 
                           where 
-                            ops.Balance_last_in <= now() AND
+                            ops.Balance_last_in <= now()
                             AND o.id = '$cmbWarehouse'
                             AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
                           group by p.id, o.id
