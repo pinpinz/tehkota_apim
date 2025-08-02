@@ -203,7 +203,26 @@ class Transfer_item extends REST_Controller
 	                                                                                WarehouseID, BaseStock, Void) VALUES
 																	                  ('$maxIOID','$Number','$product_id','$qty','$qty', '$DocType', '$DocNo','$PeriodID', '$Date', '$WarehouseSrc', '$BaseStock', '$Void')";
 													                    $this->m_model->execSQL($query4);
-														            
+														                
+															            //=======================update stock===========================//
+														                foreach ($rsCekStock->data as $listcs) {
+	                                                                       if ($list['product_id'] == $listcs->product_id) {
+	                                                                       	     
+	                                                                       	    $updateStock = ($listcs->Balance - $qty);
+	                                                                            $Balance_last_in = date('Y-m-d H:i:s'); 
+
+		                                                                        $queryopsd = "DELETE FROM outlet_product_stock_onlycaseso
+		                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$WarehouseSrc."'";      
+														                        $this->m_model->execSQL($queryopsd);
+
+		                                                                        $queryops = "INSERT INTO outlet_product_stock_onlycaseso 
+														                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
+														                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$WarehouseSrc."', '".$updateStock."', '".$Balance_last_in."')";   
+														                        $this->m_model->execSQL($queryops);
+	                                                                       } 	
+																		}
+	                                                                    //=======================update stock===========================//
+
 														            }
 													           	}
 
@@ -272,6 +291,9 @@ class Transfer_item extends REST_Controller
 			       	$CreatedDate = date('Y-m-d H:i:s');
 
 			       	$field_data['detail'] = $Detail;
+			       	
+			       	$rs = $this->cekStockFirst_post($field_data);
+				    $rsCekStock = json_decode($rs);
 
 											$query00 = "SELECT it.* 
 											             FROM titemtransferoutlet it
@@ -341,6 +363,25 @@ class Transfer_item extends REST_Controller
                                                                                 WarehouseID, BaseStock, Void) VALUES
 																                  ('$maxIIID','$Number','$ReffDocID', '$ReffDocNumber', '$ReffDocType','$product_id','$qty','$qty', '$DocType', '$DocNo','$PeriodID', '$Date', '$WarehouseDst', '$BaseStock', '$Void')";
 												                    $this->m_model->execSQL($query4);
+                                                 
+												                    //=======================update stock===========================//
+													                foreach ($rsCekStock->data as $listcs) {
+                                                                       if ($list['product_id'] == $listcs->product_id) {
+                                                                       	     
+                                                                       	    $updateStock = ($listcs->Balance + $qty);
+                                                                            $Balance_last_in = date('Y-m-d H:i:s'); 
+
+	                                                                        $queryopsd = "DELETE FROM outlet_product_stock_onlycaseso
+	                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$WarehouseDst."'";      
+													                        $this->m_model->execSQL($queryopsd);
+
+	                                                                        $queryops = "INSERT INTO outlet_product_stock_onlycaseso 
+													                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
+													                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$WarehouseDst."', '".$updateStock."', '".$Balance_last_in."')";   
+													                        $this->m_model->execSQL($queryops);
+                                                                       } 	
+																	}
+                                                                    //=======================update stock===========================//
 													            
 													            }
 												           	}
