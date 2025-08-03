@@ -290,6 +290,7 @@ class Transfer_item extends REST_Controller
  			       	$CreatedEmployeeID = $CreatedEmployeeID; 
 			       	$CreatedDate = date('Y-m-d H:i:s');
 
+			        $field_data['outlet_id'] = $WarehouseDst;
 			       	$field_data['detail'] = $Detail;
 			       	
 			       	$rs = $this->cekStockFirst_post($field_data);
