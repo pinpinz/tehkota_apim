@@ -48,58 +48,8 @@ class Stock_cek_outlet extends REST_Controller
       $cmbWarehouse = $outlet;
       $cmbitemID = $product;
       $cmbitemcategoryID = $product_category_id;
-          
-
-      $queryA = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as
-                  select ItemCode, ItemName, WarehouseCode, ifnull(sum(Beginning+Debit-Credit),0) as Balance
-                      FROM (
-                         
-                      select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
-
-                            /*-------------------------------------------------------------------------------------------*/
-                            /*---SALDO AWAL------------------------------------------------------------------------------*/
-                            /*-------------------------------------------------------------------------------------------*/
-
-                            /*-- Stock Terakhir di closing --*/
-                            /* sementara isinya rule SO add,edit,refund done*/
-                              select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                   sum(ops.Balance) as Beginning, 0 as Debit, 0 as Credit
-                                  
-                              from
-                                outlet_product_stock_onlycaseso ops
-                                join product p on ops.ItemCode=p.id
-                                join product_category pc on p.product_category=pc.id and pc.non_stock=0
-                                join outlet o on o.id=ops.Outlet
-
-                              where 
-                                 ops.Balance_last_in <= now()
-                                 AND o.id = '$cmbWarehouse'
-                                 AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
-                              group by p.id, o.id                                        
-                          
-                          /**************************CLEAR SEMUA DITARUH DI TABLE outlet_product_stock_onlycaseso*************************************/
-                            
-                            /*---------------------------------------------------------------------------------------*/ 
-                            /*---MUTASI TRANSAKSI  tanpa SO----------------------------------------------------------*/ 
-                            /*---------------------------------------------------------------------------------------*/
-                               
-                            /*====================================================================================*/
-                             /*........TANPA UNION TABLE SO YA............*/
-                            /*====================================================================================*/       
-
-                          /**************************CLEAR SEMUA DITARUH DI TABLE outlet_product_stock_onlycaseso**************************************/  
-                                  
-                      ) as x 
-                      Group by x.ItemCode, x.WarehouseCode
-                    ) as y
-                    Group by y.ItemCode, y.WarehouseCode";
-
-     //sudah tidak ada lagi method ALL atau SO semua pakai logic stok di taruh table jangan di query (TITIK)//
-          
-      $this->m_model->execSQL($queryA);
                     
-      
-      $query2 = "SELECT  
+      $query = "SELECT  
                    p.id, p.product_barcode, p.file_media_barcode, p.product_category_parent, p.product_category, p.product_unit, p.product_type,
                    p.name, p.diskripsi, p.published, p.is_sall_to_outlet, 
                    (IFNULL(vpcpa.up_price,0) + p.price) AS price,
@@ -126,8 +76,10 @@ class Stock_cek_outlet extends REST_Controller
                      FROM product p 
                      LEFT JOIN product_category pc on p.product_category = pc.id
                      LEFT JOIN product_media pm on pm.product_id = p.id 
-                     LEFT JOIN Temp t on t.ItemCode = p.id                    
-                     left join outlet o on t.WarehouseCode=o.id
+                     
+                     LEFT JOIN outlet_product_stock_onlycaseso t on t.ItemCode = p.id and t.Outlet = '$cmbWarehouse'
+                     left join outlet o on t.Outlet=o.id
+
                      left join reg_districts rd on o.id_district=rd.id
                      left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
 
@@ -138,13 +90,7 @@ class Stock_cek_outlet extends REST_Controller
                        AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
                        AND ('$cmbitemcategoryID' = '' OR pc.id = '$cmbitemcategoryID')";                      
       
-    
-      
-          $result = $this->m_model->execSQL($query2)->result_array();
-         
-          $sql5 = "DROP TABLE Temp";
-          $this->m_model->execSQL($sql5);
-   
+          $result = $this->m_model->execSQL($query)->result_array();
     }
   
       return ($result);
