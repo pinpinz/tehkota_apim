@@ -855,8 +855,8 @@ class Purchase extends REST_Controller
 												            $this->m_model->execSQL($query7);
 
 													        //kirim pesan email ke gudang wilayah//    
-							                                   // disabled dulu mempengaruhi lemot 18-02-2025 //
-							                                   $st = $this->sendmail_po($id);
+							                                // disabled dulu mempengaruhi lemot 03-08-2025 //
+							                                //   $st = $this->sendmail_po($id);
 							                                //kirim pesan email ke gudang wilayah//
 								                                   	
 													        $status = true;
@@ -1028,6 +1028,39 @@ class Purchase extends REST_Controller
 						            		   WHERE id='".$po_id."'";   
 						            $this->m_model->execSQL($query2);
 						            
+						            //==========================update stok=========================================//
+							          $query0 = "SELECT opoi.outlet_id, opoi.product_id,            
+							                                      case when opoi.qty_conv_cup > 0 then opoi.qty_conv_cup 
+							                                       when opoi.qty_conv_bubuk > 0 then opoi.qty_conv_bubuk
+							                                       when opoi.qty_conv_biang > 0 then opoi.qty_conv_biang
+							                                       when opoi.qty_conv_makanan > 0 then opoi.qty_conv_makanan
+							                                       else 0 end as Qty
+							                    FROM outlet_purchase_order_item opoi 
+							                      WHERE opoi.po_id='$po_id'";
+							          $rs = $this->db->query($query0)->result_array();
+							          
+							          foreach ($rs as $list) {
+							              
+							            $q1 = "SELECT * FROM outlet_product_stock_onlycaseso
+							                    WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$list['outlet_id']."'";
+							            $listcs = $this->db->query($q1)->row();
+
+							            $updateStock = ($listcs->Balance + $list['Qty']);
+							            $Balance_last_in = date('Y-m-d H:i:s');
+
+							            $queryopsd = "DELETE FROM outlet_product_stock_onlycaseso
+							                           WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$list['outlet_id']."'";      
+							            $this->db->query($queryopsd);
+
+							            $queryops = "INSERT INTO outlet_product_stock_onlycaseso 
+							                  (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
+							                  ('".$list['product_id']."', '', '".$list['outlet_id']."', '".$updateStock."', '".$Balance_last_in."')";
+							            $this->db->query($queryops);      
+							          
+							          } 
+							        //==========================update stok=========================================//
+
+
 			          	    	    $status  = true;
 				            		$field	 = '';
 				            		$message ='Success Input Data';

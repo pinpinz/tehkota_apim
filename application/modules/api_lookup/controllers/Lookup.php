@@ -220,152 +220,18 @@ class Lookup extends REST_Controller
 			                                 AND o.id = '$cmbWarehouse'
 			                                 AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
 			                              group by p.id, o.id                                        
-
-			                          UNION ALL 
-
+			                          
+			                          /**************************CLEAR SEMUA DITARUH DI TABLE outlet_product_stock_onlycaseso*************************************/
+			                            
 			                            /*---------------------------------------------------------------------------------------*/ 
 			                            /*---MUTASI TRANSAKSI  tanpa SO----------------------------------------------------------*/ 
 			                            /*---------------------------------------------------------------------------------------*/
-			                           
-			                            /*-- DO/DI (-/+) */ 
-			                              select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-			                                   0 as Beginning,
-			                                  sum(case when id.DocType = 'DI' then idd.Qty else 0 end) as Debit,
-			                                  sum(case when id.DocType = 'DO' then idd.Qty else 0 end) as Credit
-			                                  
-			                              from 
-			                               titemadjustment id
-			                                join titemadjustmentdtl idd on idd.DocID = id.ID 
-			                                join product p on idd.ItemID=p.id
-			                                join product_category pc on p.product_category=pc.id and pc.non_stock=0
-			                                join outlet o on o.id=id.WarehouseID
-			                                left join outlet_product_stock_onlycaseso ops on ops.ItemCode=p.id and ops.Outlet=o.id
-			                              where 
-			                                 id.Void = 0 AND
-			                                 (
-			                                      (IFNULL(ops.Balance_last_in, 0) != 0 
-			                                          AND id.Date > ops.Balance_last_in 
-			                                          AND id.Date <= NOW()
-			                                      )
-			                                      OR 
-			                                      (IFNULL(ops.Balance_last_in, 0) = 0 
-			                                          AND id.Date <= NOW()
-			                                      )
-			                                  )
-			                                  AND o.id = '$cmbWarehouse'
-			                                  AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
-			                              group by p.id, o.id
-
-			                          UNION ALL 
-
-			                            /*-- Item Transfer In/Out (+/-) */ 
-			                            select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-			                                 0 as Beginning, 
-			                                 sum(case when itd.BaseStock = 1  then itd.QtyBase else 0 end) as Debit, 
-			                                 sum(case when itd.BaseStock = -1 then itd.QtyBase else 0 end) as Credit
-			                            from 
-			                             titemtransferoutletdtl itd
-			                              join titemtransferoutlet it on itd.DocID = it.ID 
-			                              join product p on itd.ItemID=p.id
-			                              join product_category pc on p.product_category=pc.id and pc.non_stock=0
-			                              JOIN outlet o on itd.WarehouseID=o.id
-			                              left join outlet_product_stock_onlycaseso ops on ops.ItemCode=p.id and ops.Outlet=o.id
-			                            where 
-			                               it.Void = 0 AND
-			                                (
-			                                    (IFNULL(ops.Balance_last_in, 0) != 0 
-			                                        AND it.Date > ops.Balance_last_in 
-			                                        AND it.Date <= NOW()
-			                                    )
-			                                    OR 
-			                                    (IFNULL(ops.Balance_last_in, 0) = 0 
-			                                        AND it.Date <= NOW()
-			                                    )
-			                                )
-			                                AND o.id = '$cmbWarehouse'
-			                                AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
-			                              group by p.id, o.id 
-
-			                          UNION ALL
-
-			                            /*-- MAO (+) */ 
-			                              select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-			                                   0 as Beginning,
-			                                   sum(case when maoip.qty_conv_cup > 0 then maoip.qty_conv_cup 
-			                                     when maoip.qty_conv_bubuk > 0 then maoip.qty_conv_bubuk
-			                                     when maoip.qty_conv_biang > 0 then maoip.qty_conv_biang
-			                                     when maoip.qty_conv_makanan > 0 then maoip.qty_conv_makanan
-			                                     else 0 end) 
-			                                     as Debit, 
-			                                   0 as Credit
-			                              from 
-			                               mitra_admission_order mao
-			                                join mitra_admission_order_item_paket maoip on maoip.mao_id=mao.id
-			                                join product p on maoip.product_id=p.id
-			                                join product_category pc on p.product_category=pc.id and pc.non_stock=0
-			                                join outlet o on o.id_mao=mao.id
-			                                join user u on mao.id_user=u.id
-			                                left join outlet_product_stock_onlycaseso ops on ops.ItemCode=p.id and ops.Outlet=o.id
-			                              where 
-			                                 /*REVIEW YA..*/
-			                                 mao.submission_accepted = 1 AND
-			                                  (
-			                                      (IFNULL(ops.Balance_last_in, 0) != 0 
-			                                          AND mao.shipping_arrival_date > ops.Balance_last_in 
-			                                          AND mao.shipping_arrival_date <= NOW()
-			                                      )
-			                                      OR 
-			                                      (IFNULL(ops.Balance_last_in, 0) = 0 
-			                                          AND mao.shipping_arrival_date <= NOW()
-			                                      )
-			                                  )
-			                                  AND o.id = '$cmbWarehouse'
-			                                  AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')  
-			                              group by p.id, o.id
-
-			                           UNION ALL
 			                               
-			                            /*-- Item PO (+) */   
-			                            /*-- Outlet Purchase Order (+) */ 
-			                            select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-			                                 0 as Beginning,
-			                                 sum(case when opoi.qty_conv_cup > 0 then opoi.qty_conv_cup 
-			                                     when opoi.qty_conv_bubuk > 0 then opoi.qty_conv_bubuk
-			                                     when opoi.qty_conv_biang > 0 then opoi.qty_conv_biang
-			                                     when opoi.qty_conv_makanan > 0 then opoi.qty_conv_makanan
-			                                     else 0 end) 
-			                                     as Debit, 
-			                                 0 as Credit
+			                            /*====================================================================================*/
+			                             /*........TANPA UNION TABLE SO YA............*/
+			                            /*====================================================================================*/       
 
-			                            from
-			                              outlet_purchase_order_item opoi
-			                               join product p on opoi.product_id=p.id
-			                               join product_category pc on p.product_category=pc.id and pc.non_stock=0
-			                               join outlet_purchase_order opo on opoi.po_id=opo.id
-			                               join outlet_purchase_order_log opol on opol.id=opo.id
-			                               JOIN actor aopol on opol.po_verificator_id=aopol.id
-			                               JOIN outlet o on opo.outlet_id=o.id
-			                               left join outlet_product_stock_onlycaseso ops on ops.ItemCode=p.id and ops.Outlet=o.id
-			                             where 
-			                               
-			                               aopol.step = 1 AND opo.doctype='PO' and ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-			                               (
-			                                    (IFNULL(ops.Balance_last_in, 0) != 0 
-			                                        AND opol.po_received_date > ops.Balance_last_in 
-			                                        AND opol.po_received_date <= NOW()
-			                                    )
-			                                    OR 
-			                                    (IFNULL(ops.Balance_last_in, 0) = 0 
-			                                        AND opol.po_received_date <= NOW()
-			                                    )
-			                                )
-			                                AND o.id = '$cmbWarehouse'
-			                                AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')  
-			                               group by p.id, o.id
-			                               
-			                        /*====================================================================================*/
-			                         /*........TANPA UNION TABLE SO YA............*/
-			                        /*====================================================================================*/       
+			                          /**************************CLEAR SEMUA DITARUH DI TABLE outlet_product_stock_onlycaseso**************************************/  
 			                                  
 			                      ) as x 
 			                      Group by x.ItemCode, x.WarehouseCode
