@@ -211,11 +211,11 @@ class Transfer_item extends REST_Controller
 	                                                                       	    $updateStock = ($listcs->Balance - $qty);
 	                                                                            $Balance_last_in = date('Y-m-d H:i:s'); 
 
-		                                                                        $queryopsd = "DELETE FROM outlet_product_stock_onlycaseso
+		                                                                        $queryopsd = "DELETE FROM outlet_product_stock
 		                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$WarehouseSrc."'";      
 														                        $this->m_model->execSQL($queryopsd);
 
-		                                                                        $queryops = "INSERT INTO outlet_product_stock_onlycaseso 
+		                                                                        $queryops = "INSERT INTO outlet_product_stock 
 														                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
 														                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$WarehouseSrc."', '".$updateStock."', '".$Balance_last_in."')";   
 														                        $this->m_model->execSQL($queryops);
@@ -372,11 +372,11 @@ class Transfer_item extends REST_Controller
                                                                        	    $updateStock = ($listcs->Balance + $qty);
                                                                             $Balance_last_in = date('Y-m-d H:i:s'); 
 
-	                                                                        $queryopsd = "DELETE FROM outlet_product_stock_onlycaseso
+	                                                                        $queryopsd = "DELETE FROM outlet_product_stock
 	                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$WarehouseDst."'";      
 													                        $this->m_model->execSQL($queryopsd);
 
-	                                                                        $queryops = "INSERT INTO outlet_product_stock_onlycaseso 
+	                                                                        $queryops = "INSERT INTO outlet_product_stock 
 													                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
 													                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$WarehouseDst."', '".$updateStock."', '".$Balance_last_in."')";   
 													                        $this->m_model->execSQL($queryops);

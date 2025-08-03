@@ -204,13 +204,12 @@ class Lookup extends REST_Controller
 			                            /*---SALDO AWAL------------------------------------------------------------------------------*/
 			                            /*-------------------------------------------------------------------------------------------*/
 
-			                            /*-- Stock Terakhir di closing --*/
-			                            /* sementara isinya rule SO add,edit,refund done*/
+			                            /*-- Stock Umum --*/
 			                              select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
 			                                   sum(ops.Balance) as Beginning, 0 as Debit, 0 as Credit
 			                                  
 			                              from
-			                                outlet_product_stock_onlycaseso ops
+			                                outlet_product_stock ops
 			                                join product p on ops.ItemCode=p.id
 			                                join product_category pc on p.product_category=pc.id and pc.non_stock=0
 			                                join outlet o on o.id=ops.Outlet
@@ -221,7 +220,7 @@ class Lookup extends REST_Controller
 			                                 AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
 			                              group by p.id, o.id                                        
 			                          
-			                          /**************************CLEAR SEMUA DITARUH DI TABLE outlet_product_stock_onlycaseso*************************************/
+			                          /**************************CLEAR SEMUA DITARUH DI TABLE outlet_product_stock*************************************/
 			                            
 			                            /*---------------------------------------------------------------------------------------*/ 
 			                            /*---MUTASI TRANSAKSI  tanpa SO----------------------------------------------------------*/ 
@@ -231,7 +230,7 @@ class Lookup extends REST_Controller
 			                             /*........TANPA UNION TABLE SO YA............*/
 			                            /*====================================================================================*/       
 
-			                          /**************************CLEAR SEMUA DITARUH DI TABLE outlet_product_stock_onlycaseso**************************************/  
+			                          /**************************CLEAR SEMUA DITARUH DI TABLE outlet_product_stock**************************************/  
 			                                  
 			                      ) as x 
 			                      Group by x.ItemCode, x.WarehouseCode

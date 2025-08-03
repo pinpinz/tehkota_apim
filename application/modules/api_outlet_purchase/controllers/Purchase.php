@@ -162,9 +162,9 @@ class Purchase extends REST_Controller
 						                join warehouse_ploting wp on wp.id_reg_districts=o.id_district
 						                join warehouse w on wp.id_warehouse=w.id
 						                join user_internal ui on w.warehouse_manager_id=ui.id
-						                join actor awp on wp.ac_sekertaris=awp.id
+						                /*join actor awp on wp.ac_sekertaris=awp.id*/
 						              WHERE 
-						              awp.step = 1 and o.id='".$outlet_id."'";
+						              /*awp.step = 1 and*/ o.id='".$outlet_id."'";
 
 				          	$rs = $this->m_model->execSQL($query)->row();
                             
@@ -469,7 +469,26 @@ class Purchase extends REST_Controller
 												                              ('".$id."', '".$purchase_date."','".$outlet_id."', '".$doctype."', '".$basestock."', '".$product_id."', '".$bundling_qty."', '".$qty."', '".$qty_conv_cup."', '".$qty_conv_biang."', '".$qty_conv_bubuk."', '".$qty_conv_makanan."', '".$price."', 
 												                               '".$total_price."', 
 												                               '".$campaign_id."', '".$discount_percent."', '".$case_discount."', '".$purchase_note_item."')";  
-												                    $this->m_model->execSQL($query4);										             
+												                    $this->m_model->execSQL($query4);	
+
+												                    //=======================update stock===========================//
+													                foreach ($rsCekStock->data as $listcs) {
+                                                                       if ($list['product_id'] == $listcs->product_id) {
+                                                                       	     
+                                                                       	    $updateStock = ($listcs->Balance - $qty);
+                                                                            $Balance_last_in = date('Y-m-d H:i:s'); 
+
+	                                                                        $queryopsd = "DELETE FROM warehouse_product_stock
+	                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Warehouse = '".$warehouse_id."'";      
+													                        $this->m_model->execSQL($queryopsd);
+
+	                                                                        $queryops = "INSERT INTO warehouse_product_stock
+													                              (ItemCode, ItemName, Warehouse, Balance, Balance_last_in) VALUES
+													                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$warehouse_id."', '".$updateStock."', '".$Balance_last_in."')";   
+													                        $this->m_model->execSQL($queryops);
+                                                                       } 	
+																	}
+                                                                    //=======================update stock===========================//
 
 													            }
 												           	}
@@ -506,7 +525,7 @@ class Purchase extends REST_Controller
 
 						                                //kirim pesan email ke gudang wilayah//    
 						                                   // disabled dulu mempengaruhi lemot 18-02-2025 //
-						                                   $st = $this->sendmail_po($id);
+						                                   // $st = $this->sendmail_po($id);
 						                                //kirim pesan email ke gudang wilayah//
 
 									          	    	    $status = true;
@@ -609,9 +628,9 @@ class Purchase extends REST_Controller
 						                join warehouse_ploting wp on wp.id_reg_districts=o.id_district
 						                join warehouse w on wp.id_warehouse=w.id
 						                join user_internal ui on w.warehouse_manager_id=ui.id
-						                join actor awp on wp.ac_sekertaris=awp.id
+						                /*join actor awp on wp.ac_sekertaris=awp.id*/
 						              WHERE 
-						              awp.step = 1 and o.id='".$outlet_id."'";
+						              /*awp.step = 1 and*/ o.id='".$outlet_id."'";
 
 				          	$rs = $this->m_model->execSQL($query)->row();
                             
@@ -759,7 +778,34 @@ class Purchase extends REST_Controller
 								            		$message ='This Failed, PO sudah di proses tidak dapat di edit';
 								            		$data = [];
 											    
-											    }else{	
+											    }else{	   
+                                                            //==========================update stok=========================================//
+											    	        $queryt = "SELECT *
+											                           FROM outlet_purchase_order_item
+											                           WHERE po_id = '".$id."'";
+														    $rst = $this->m_model->execSQL($queryt)->result_array();
+														          
+														        foreach ($rst as $list) {
+                                                               	    
+                                                               	    $q1 = "SELECT * FROM warehouse_product_stock
+												                           WHERE ItemCode = '".$list['product_id']."' and Warehouse = '".$warehouse_id."'";
+												                    $listcs = $this->m_model->execSQL($q1)->row();
+
+                                                               	    $updateStock = ($listcs->Balance + $list['qty']);
+                                                                    $Balance_last_in = date('Y-m-d H:i:s'); 
+
+                                                                    $queryopsd = "DELETE FROM warehouse_product_stock
+                                                                                   WHERE ItemCode = '".$list['product_id']."' and Warehouse = '".$warehouse_id."'";      
+											                        $this->m_model->execSQL($queryopsd);
+
+                                                                    $queryops = "INSERT INTO warehouse_product_stock
+											                              (ItemCode, ItemName, Warehouse, Balance, Balance_last_in) VALUES
+											                              ('".$list['product_id']."', '', '".$warehouse_id."', '".$updateStock."', '".$Balance_last_in."')";   
+											                        $this->m_model->execSQL($queryops);
+                                                                
+                                                                } 	
+                                                            //=======================update stock===========================//
+
 													            
 												            $query1 = "DELETE FROM outlet_purchase_order_item   
 												                       WHERE `index` in (SELECT `index` FROM outlet_purchase_order_item WHERE po_id = '".$id."')";   
@@ -810,6 +856,25 @@ class Purchase extends REST_Controller
 											                                   ('".$id."', '".$purchase_date."', '".$outlet_id."', '".$doctype."', '".$basestock."', '".$product_id."', '".$bundling_qty."', '".$qty."', '".$qty_conv_cup."', '".$qty_conv_biang."', '".$qty_conv_bubuk."', '".$qty_conv_makanan."', '".$price."', 
 											                                    '".$total_price."', '".$purchase_note_item."')";   
 												                    $this->m_model->execSQL($query4);
+
+												                    //=======================update stock===========================//
+													                foreach ($rsCekStock->data as $listcs) {
+                                                                       if ($list['product_id'] == $listcs->product_id) {
+                                                                       	     
+                                                                       	    $updateStock = ($listcs->Balance - $qty);
+                                                                            $Balance_last_in = date('Y-m-d H:i:s'); 
+
+	                                                                        $queryopsd = "DELETE FROM warehouse_product_stock
+	                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Warehouse = '".$warehouse_id."'";      
+													                        $this->m_model->execSQL($queryopsd);
+
+	                                                                        $queryops = "INSERT INTO warehouse_product_stock
+													                              (ItemCode, ItemName, Warehouse, Balance, Balance_last_in) VALUES
+													                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$warehouse_id."', '".$updateStock."', '".$Balance_last_in."')";   
+													                        $this->m_model->execSQL($queryops);
+                                                                       } 	
+																	}
+                                                                    //=======================update stock===========================//
 													            
 													            }
 												           	}
@@ -856,7 +921,7 @@ class Purchase extends REST_Controller
 
 													        //kirim pesan email ke gudang wilayah//    
 							                                // disabled dulu mempengaruhi lemot 03-08-2025 //
-							                                //   $st = $this->sendmail_po($id);
+							                                  $st = $this->sendmail_po($id);
 							                                //kirim pesan email ke gudang wilayah//
 								                                   	
 													        $status = true;
@@ -1037,25 +1102,25 @@ class Purchase extends REST_Controller
 							                                       else 0 end as Qty
 							                    FROM outlet_purchase_order_item opoi 
 							                      WHERE opoi.po_id='$po_id'";
-							          $rs = $this->db->query($query0)->result_array();
+							          $rs = $this->m_model->execSQL($query0)->result_array();
 							          
 							          foreach ($rs as $list) {
 							              
-							            $q1 = "SELECT * FROM outlet_product_stock_onlycaseso
+							            $q1 = "SELECT * FROM outlet_product_stock
 							                    WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$list['outlet_id']."'";
-							            $listcs = $this->db->query($q1)->row();
+							            $listcs = $this->m_model->execSQL($q1)->row();
 
 							            $updateStock = ($listcs->Balance + $list['Qty']);
 							            $Balance_last_in = date('Y-m-d H:i:s');
 
-							            $queryopsd = "DELETE FROM outlet_product_stock_onlycaseso
+							            $queryopsd = "DELETE FROM outlet_product_stock
 							                           WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$list['outlet_id']."'";      
-							            $this->db->query($queryopsd);
+							            $this->m_model->execSQL($queryopsd);
 
-							            $queryops = "INSERT INTO outlet_product_stock_onlycaseso 
+							            $queryops = "INSERT INTO outlet_product_stock 
 							                  (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
 							                  ('".$list['product_id']."', '', '".$list['outlet_id']."', '".$updateStock."', '".$Balance_last_in."')";
-							            $this->db->query($queryops);      
+							            $this->m_model->execSQL($queryops);      
 							          
 							          } 
 							        //==========================update stok=========================================//

@@ -533,11 +533,11 @@ class Transaction extends REST_Controller
                                                                        	    $updateStock = ($listcs->Balance - $qty);
                                                                             $Balance_last_in = date('Y-m-d H:i:s'); 
 
-	                                                                        $queryopsd = "DELETE FROM outlet_product_stock_onlycaseso
+	                                                                        $queryopsd = "DELETE FROM outlet_product_stock
 	                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$outlet_id."'";      
 													                        $this->m_model->execSQL($queryopsd);
 
-	                                                                        $queryops = "INSERT INTO outlet_product_stock_onlycaseso 
+	                                                                        $queryops = "INSERT INTO outlet_product_stock 
 													                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
 													                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$outlet_id."', '".$updateStock."', '".$Balance_last_in."')";   
 													                        $this->m_model->execSQL($queryops);
@@ -927,28 +927,28 @@ class Transaction extends REST_Controller
 
 							            }else if ($rs0->close_by == null) { 
 								       				//==========================update stok=========================================//
-											          $query0 = "SELECT *
+											          $queryt = "SELECT *
 											                      FROM tenant_transaction_item 
 											                      WHERE id = '".$id."'";
-											          $rs = $this->db->query($query0)->result_array();
+											          $rst = $this->m_model->execSQL($queryt)->result_array();
 											          
-											          foreach ($rs as $list) {
+											          foreach ($rst as $list) {
 											              
-											            $q1 = "SELECT * FROM outlet_product_stock_onlycaseso
+											            $q1 = "SELECT * FROM outlet_product_stock
 											                    WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$outlet_id."'";
-											            $listcs = $this->db->query($q1)->row();
+											            $listcs = $this->m_model->execSQL($q1)->row();
 
 											            $updateStock = ($listcs->Balance + $list['quantity']);
 											            $Balance_last_in = date('Y-m-d H:i:s');
 
-											            $queryopsd = "DELETE FROM outlet_product_stock_onlycaseso
+											            $queryopsd = "DELETE FROM outlet_product_stock
 											                           WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$outlet_id."'";      
-											            $this->db->query($queryopsd);
+											            $this->m_model->execSQL($queryopsd);
 
-											            $queryops = "INSERT INTO outlet_product_stock_onlycaseso 
+											            $queryops = "INSERT INTO outlet_product_stock 
 											                  (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
 											                  ('".$list['product_id']."', '', '".$outlet_id."', '".$updateStock."', '".$Balance_last_in."')";
-											            $this->db->query($queryops);      
+											            $$this->m_model->execSQL($queryops);      
 											          
 											          } 
 											        //==========================update stok=========================================//
@@ -999,11 +999,11 @@ class Transaction extends REST_Controller
                                                                	    $updateStock = ($listcs->Balance - $qty);
                                                                     $Balance_last_in = date('Y-m-d H:i:s'); 
 
-                                                                    $queryopsd = "DELETE FROM outlet_product_stock_onlycaseso
+                                                                    $queryopsd = "DELETE FROM outlet_product_stock
                                                                                    WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$outlet_id."'";      
 											                        $this->m_model->execSQL($queryopsd);
 
-                                                                    $queryops = "INSERT INTO outlet_product_stock_onlycaseso 
+                                                                    $queryops = "INSERT INTO outlet_product_stock 
 											                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
 											                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$outlet_id."', '".$updateStock."', '".$Balance_last_in."')";   
 											                        $this->m_model->execSQL($queryops);
@@ -1167,11 +1167,11 @@ class Transaction extends REST_Controller
 		                                                   	    $updateStock = ($listcs->Balance + $qty);
 		                                                        $Balance_last_in = date('Y-m-d H:i:s'); 
 
-		                                                        $queryopsd = "DELETE FROM outlet_product_stock_onlycaseso
+		                                                        $queryopsd = "DELETE FROM outlet_product_stock
 		                                                                       WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$outlet_id."'";      
 										                        $this->m_model->execSQL($queryopsd);
 
-		                                                        $queryops = "INSERT INTO outlet_product_stock_onlycaseso 
+		                                                        $queryops = "INSERT INTO outlet_product_stock 
 										                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
 										                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$outlet_id."', '".$updateStock."', '".$Balance_last_in."')";   
 										                        $this->m_model->execSQL($queryops);
