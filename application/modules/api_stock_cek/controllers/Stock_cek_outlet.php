@@ -77,7 +77,7 @@ class Stock_cek_outlet extends REST_Controller
                      LEFT JOIN product_category pc on p.product_category = pc.id
                      LEFT JOIN product_media pm on pm.product_id = p.id 
                      
-                     LEFT JOIN outlet_product_stock_onlycaseso t on t.ItemCode = p.id and t.Outlet = '$cmbWarehouse'
+                     LEFT JOIN outlet_product_stock t on t.ItemCode = p.id and t.Outlet = '$cmbWarehouse'
                      left join outlet o on t.Outlet=o.id
 
                      left join reg_districts rd on o.id_district=rd.id

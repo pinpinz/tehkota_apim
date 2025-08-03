@@ -49,173 +49,7 @@ class Stock_cek_warehouse extends REST_Controller
       $cmbitemID = $product;
       $cmbitemcategoryID = $product_category_id;
       
-
-      $queryB1 = "SET @Balance_last_in =
-                     (SELECT Balance_last_in
-                           FROM warehouse_product_stock_cutoff 
-                             WHERE id in (SELECT MAX(id) FROM warehouse_product_stock_cutoff))";
-
-      $queryB2 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as
-                  select ItemCode, ItemName, WarehouseCode, ifnull(sum(Beginning+Debit-Credit),0) as Balance
-                      FROM (
-                         
-                      select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
-                          
-                        /*-------------------------------------------------------------------------------------------*/
-                        /*---SALDO AWAL------------------------------------------------------------------------------*/
-                        /*-------------------------------------------------------------------------------------------*/
-
-                        /*-- Stock Terakhir di closing --*/
-                          select p.id as ItemCode, p.name as ItemName, w.id as WarehouseCode, p.product_unit as Unit,
-                               sum(wps.Balance) as Beginning, 0 as Debit, 0 as Credit
-                              
-                          from
-                            warehouse_product_stock_cutoff wps
-                            join product p on wps.ItemCode=p.id
-                            join warehouse w on wps.Warehouse=w.id
-
-                          where 
-                            wps.Balance_last_in <= now()
-                            AND w.id = '$cmbWarehouse'
-                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
-                          group by p.id, w.id    
-                      
-                      UNION ALL
-
-                        /*---------------------------------------------------------------------------------------*/ 
-                        /*---MUTASI TRANSAKSI--------------------------------------------------------------------*/ 
-                        /*---------------------------------------------------------------------------------------*/
-                          
-                        /*-- Item Adjustment (+/-) */   
-                        select p.id as ItemCode, p.name as ItemName, w.id as WarehouseCode, p.product_unit as Unit,
-                             0 as Beginning, 
-                             sum(case when wp.stock >= 1  then wp.stock else 0 end) as Debit, 
-                             sum(case when wp.stock <= -1 then (wp.stock * -1) else 0 end) as Credit
-                        from 
-                          warehouse_product wp
-                           join product p on wp.product_id = p.id
-                           join warehouse w on wp.warehouse_id=w.id
-                        where 
-                          wp.is_active = 1 AND
-                            (
-                                (IFNULL(@Balance_last_in, 0) != 0 
-                                    AND wp.arrival_date > @Balance_last_in 
-                                    AND wp.arrival_date <= NOW()
-                                )
-                                OR 
-                                (IFNULL(@Balance_last_in, 0) = 0 
-                                    AND wp.arrival_date <= NOW()
-                                )
-                            )
-                            AND w.id = '$cmbWarehouse'
-                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')  
-                        group by p.id, w.id
-
-                      UNION ALL
-
-                        /*-- Outlet Purchase Return/Order (+/-) */ 
-                        select p.id as ItemCode, p.name as ItemName, w.id as WarehouseCode, p.product_unit as Unit,
-                             0 as Beginning,
-                             sum(case when opo.basestock = 1  then opoi.qty else 0 end) as Debit, 
-                             sum(case when opo.basestock = -1 then opoi.qty else 0 end) as Credit
-
-                        from
-                          outlet_purchase_order_item opoi
-                           join product p on opoi.product_id=p.id
-                           join outlet_purchase_order opo on opoi.po_id=opo.id
-                           join outlet_purchase_order_log opol on opol.id=opo.id
-                           LEFT JOIN actor aopof on opol.payment_verificator_id=aopof.id
-                           JOIN warehouse w on opo.warehouse_id=w.id
-                         where 
-                           ( (opo.doctype = 'PR') OR (opo.doctype = 'PO') ) AND
-                            ifnull(aopof.step,0) != 2 AND
-                            (
-                                (IFNULL(@Balance_last_in, 0) != 0 
-                                    AND opo.purchase_date > @Balance_last_in 
-                                    AND opo.purchase_date <= NOW()
-                                )
-                                OR 
-                                (IFNULL(@Balance_last_in, 0) = 0 
-                                    AND opo.purchase_date <= NOW()
-                                )
-                            )
-                            AND w.id = '$cmbWarehouse'
-                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
-                          group by p.id, w.id   
-
-                      
-                      UNION ALL
-                       
-
-                        /*-- Item Transfer In/Out (+/-) */ 
-                        select p.id as ItemCode, p.name as ItemName, w.id as WarehouseCode, p.product_unit as Unit,
-                             0 as Beginning, 
-                             sum(case when itd.BaseStock = 1  then itd.QtyBase else 0 end) as Debit, 
-                             sum(case when itd.BaseStock = -1 then itd.QtyBase else 0 end) as Credit
-                        from 
-                         titemtransferdtl itd
-                          join product p on itd.ItemID=p.id
-                          JOIN warehouse w on itd.WarehouseID=w.id
-                        where 
-                           itd.Void = 0 AND 
-                           (
-                                (IFNULL(@Balance_last_in, 0) != 0 
-                                    AND itd.Date > @Balance_last_in 
-                                    AND itd.Date <= NOW()
-                                )
-                                OR 
-                                (IFNULL(@Balance_last_in, 0) = 0 
-                                    AND itd.Date <= NOW()
-                                )
-                            )
-                            AND w.id = '$cmbWarehouse'
-                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
-                          group by p.id, w.id 
-
-
-
-                      UNION ALL
-
-                      /*-- MAO (-) */ 
-                      select p.id as ItemCode, p.name as ItemName, w.id as WarehouseCode, p.product_unit as Unit,
-                           0 as Beginning, 
-                           0 as Debit, 
-                           sum(maoip.qty) as Credit
-                      from 
-                       mitra_admission_order mao
-                        join mitra_admission_order_item_paket maoip on maoip.mao_id=mao.id
-                        join product p on maoip.product_id=p.id
-                        JOIN warehouse w on mao.warehouse_id=w.id
-                        join user u on mao.id_user=u.id
-                      where 
-                         /*REVIEW YA..*/
-                         mao.submission_accepted = 1 AND
-                         (
-                              (IFNULL(@Balance_last_in, 0) != 0 
-                                  AND mao.order_date > @Balance_last_in 
-                                  AND mao.order_date <= NOW()
-                              )
-                              OR 
-                              (IFNULL(@Balance_last_in, 0) = 0 
-                                  AND mao.order_date <= NOW()
-                              )
-                          )
-                          AND w.id = '$cmbWarehouse'
-                          AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
-                        group by p.id, w.id 
-                                                 
-                                  
-                      ) as x 
-                     Group by x.ItemCode, x.WarehouseCode
-                    ) as y
-                    Group by y.ItemCode, y.WarehouseCode";
-               
-      
-          $this->m_model->execSQL($queryB1);
-          $this->m_model->execSQL($queryB2);
-          
-      
-      $query2 = "SELECT  
+      $query = "SELECT  
                   p.id, ifnull(p.parent_id,0) as parent_id, p.product_barcode, p.file_media_barcode, p.product_category_parent, p.product_category, p.product_unit, p.product_type,
                   p.name, p.diskripsi, p.published, p.is_sall_to_outlet, 
                   (ifnull(vpcpa.up_price,0) + p.price) as price, (ifnull(vpcpa.up_sell_price,0) + p.sell_price) as sell_price, 
@@ -232,8 +66,10 @@ class Stock_cek_warehouse extends REST_Controller
                     FROM product p 
                     LEFT JOIN product_category pc on p.product_category = pc.id
                     LEFT JOIN product_media pm on pm.product_id = p.id 
-                    LEFT JOIN Temp t on t.ItemCode = p.id
-                    left join outlet o on t.WarehouseCode=o.id
+                    
+                    LEFT JOIN warehouse_product_stock t on t.ItemCode = p.id and t.Warehouse = '$cmbWarehouse'
+                    left join outlet o on o.id = '$outlet'
+
                     left join reg_districts rd on o.id_district=rd.id
                     left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
 
@@ -265,12 +101,8 @@ class Stock_cek_warehouse extends REST_Controller
                       )";                      
     
       
-          $result = $this->m_model->execSQL($query2)->result_array();
-         
-          $sql5 = "DROP TABLE Temp";
-          $this->m_model->execSQL($sql5);
-          
-   
+          $result = $this->m_model->execSQL($query)->result_array();
+        
     }
   
       return ($result);
