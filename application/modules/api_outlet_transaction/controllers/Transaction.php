@@ -926,7 +926,33 @@ class Transaction extends REST_Controller
 								            		$data = [];
 
 							            }else if ($rs0->close_by == null) { 
-								       						        	
+								       				//==========================update stok=========================================//
+											          $query0 = "SELECT *
+											                      FROM tenant_transaction_item 
+											                      WHERE id = '".$id."'";
+											          $rs = $this->db->query($query0)->result_array();
+											          
+											          foreach ($rs as $list) {
+											              
+											            $q1 = "SELECT * FROM outlet_product_stock_onlycaseso
+											                    WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$outlet_id."'";
+											            $listcs = $this->db->query($q1)->row();
+
+											            $updateStock = ($listcs->Balance + $list['quantity']);
+											            $Balance_last_in = date('Y-m-d H:i:s');
+
+											            $queryopsd = "DELETE FROM outlet_product_stock_onlycaseso
+											                           WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$outlet_id."'";      
+											            $this->db->query($queryopsd);
+
+											            $queryops = "INSERT INTO outlet_product_stock_onlycaseso 
+											                  (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
+											                  ('".$list['product_id']."', '', '".$outlet_id."', '".$updateStock."', '".$Balance_last_in."')";
+											            $this->db->query($queryops);      
+											          
+											          } 
+											        //==========================update stok=========================================//
+
 										            $query1 = "DELETE FROM tenant_transaction_item
 										                       WHERE `index` in (SELECT `index` FROM tenant_transaction_item WHERE id = '".$id."')";   
 										            $this->m_model->execSQL($query1);
@@ -983,7 +1009,7 @@ class Transaction extends REST_Controller
 											                        $this->m_model->execSQL($queryops);
                                                                } 	
 															}
-                                                    		//=======================update stock===========================//
+                                                            //=======================update stock===========================//
 											            
 											            }
 										           	}

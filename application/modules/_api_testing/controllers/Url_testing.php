@@ -778,56 +778,57 @@ class Url_testing extends REST_Controller
   // }
 
 
-  // function testing_get(){
-  //   // //for ($num = 1; $num <= 10; $num++) {
-  //   //     //ini untuk mengambil data array RAW
-  //   //   $myurl = base_url().'/lookup/stock_cek/outlet?outlet='.$_GET['outlet'].'&product=&product_category_id=&search=&shipment=';
-  //   //   $bearer_token =  'Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpZF91c2VyIjoiNTc5IiwiaWRfcmVnIjpudWxsLCJlbWFpbCI6InRlaGtvdGF0dXJpQGdtYWlsLmNvbSIsImlzX3ZlcmlmaWVkIjpmYWxzZSwiaXNfY29tcGxldGVkIjp0cnVlLCJBUElfVElNRSI6MTc1MTQ2MDM2M30.Dxn5G0Y8Oy_9dNSHo1purSg0TqTiYbGHc1okS1B_D3Y'; //$this->input->get_request_header('Authorization');
-  //   //   // $body = json_encode($field_data);
+  function testing_get(){
+    //for ($num = 1; $num <= 10; $num++) {
+        //ini untuk mengambil data array RAW
+      $myurl = base_url().'/lookup/stock_cek/outlet?outlet='.$_GET['outlet'].'&product=&product_category_id=&search=&shipment=';
+      $bearer_token =  'Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpZF91c2VyIjoiMjM3IiwiaWRfcmVnIjpudWxsLCJlbWFpbCI6Imxlc2Fud2FoeXUyNEBnbWFpbC5jb20iLCJpc192ZXJpZmllZCI6ZmFsc2UsImlzX2NvbXBsZXRlZCI6dHJ1ZSwiQVBJX1RJTUUiOjE3NTMxNDI1ODB9.e-vM5FjbMJbIQomhs3Qgya510nx2_mN7yPprQ0Yr5mM'; //$this->input->get_request_header('Authorization');
+      // $body = json_encode($field_data);
       
-  //   //   $ch = curl_init();
-  //   //   curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-  //   //     'Authorization: '.$bearer_token,
-  //   //     'accept: application/json',
-  //   //     'content-type: application/json',
-  //   //   ));
-  //   //   curl_setopt($ch, CURLOPT_URL, $myurl);
-  //   //   curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "GET");
-  //   //   curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-  //   //   // curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
-  //   //   curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
-  //   //   // curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+      $ch = curl_init();
+      curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+        'Authorization: '.$bearer_token,
+        'accept: application/json',
+        'content-type: application/json',
+      ));
+      curl_setopt($ch, CURLOPT_URL, $myurl);
+      curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "GET");
+      curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+      // curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+      curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
+      // curl_setopt($ch, CURLOPT_TIMEOUT, 30);
 
-  //   //   $result = curl_exec($ch);
-  //   //   curl_close($ch);
+      $result = curl_exec($ch);
+      curl_close($ch);
       
-  //   //   $a = json_decode($result);
+      $a = json_decode($result);
 
-  //   //   $this->response($a, REST_Controller::HTTP_OK);
-  //   // //}    
-  //   // // $this->response($num, REST_Controller::HTTP_OK);  
-  //  	  $method = 'SO';
-  //     $is_sall_only_promo = 0;
-  //     $date   = date('Y-m-d H:i:s');
-  //     $rs= $this->fquerynya($method,$is_sall_only_promo,$date,$_GET['outlet'],$_GET['product'],$_GET['product_category_id'],$_GET['search'],$_GET['shipment']);
+      $this->response($a, REST_Controller::HTTP_OK);
+    //}    
+    // $this->response($num, REST_Controller::HTTP_OK);  
+      
+   	  // $method = 'SO';
+      // $is_sall_only_promo = 0;
+      // $date   = date('Y-m-d H:i:s');
+      // $rs= $this->fquerynya($method,$is_sall_only_promo,$date,$_GET['outlet'],$_GET['product'],$_GET['product_category_id'],$_GET['search'],$_GET['shipment']);
 
-  //     if (!empty($rs)){
-  //         $result = [
-  //           'status'  => true,
-  //           'message' => 'Success',
-  //           'data'    => $rs,
-  //         ];
-  //       $this->response($result, REST_Controller::HTTP_OK);
-  //       // echo ($rs);
-  //       }else{
-  //         $result = [
-  //           'status'  => false,
-  //           'message' => 'Inputkan [outlet,product,product_category_id] dengan benar.... kosongi parameter product bila ingin munculkan semua produk',
-  //           'data'    => [],
-  //         ];   
-  //       $this->response($result, REST_Controller::HTTP_OK);
-  //     }
-  // }
+      // if (!empty($rs)){
+      //     $result = [
+      //       'status'  => true,
+      //       'message' => 'Success',
+      //       'data'    => $rs,
+      //     ];
+      //   $this->response($result, REST_Controller::HTTP_OK);
+      //   // echo ($rs);
+      //   }else{
+      //     $result = [
+      //       'status'  => false,
+      //       'message' => 'Inputkan [outlet,product,product_category_id] dengan benar.... kosongi parameter product bila ingin munculkan semua produk',
+      //       'data'    => [],
+      //     ];   
+      //   $this->response($result, REST_Controller::HTTP_OK);
+      // }
+  }
 
   // function testing_dua_get(){
   //     // $sql = "SELECT * FROM product";
