@@ -266,10 +266,6 @@ class Lookup extends REST_Controller
 	         $rs = $this->m_model->execSQL($queryz)->row();
              $cmbWarehouse = $rs->warehouse_id;
 
-		     $queryB1 = "SET @Balance_last_in =
-		                     (SELECT Balance_last_in
-		                           FROM warehouse_product_stock_cutoff 
-		                             WHERE id in (SELECT MAX(id) FROM warehouse_product_stock_cutoff))";
 
 		     $queryB2 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as
 		                  select ItemCode, ItemName, WarehouseCode, ifnull(sum(Beginning+Debit-Credit),0) as Balance
@@ -281,12 +277,12 @@ class Lookup extends REST_Controller
 		                        /*---SALDO AWAL------------------------------------------------------------------------------*/
 		                        /*-------------------------------------------------------------------------------------------*/
 
-		                        /*-- Stock Terakhir di closing --*/
+		                        /*-- Stock Umum --*/
 		                          select p.id as ItemCode, p.name as ItemName, w.id as WarehouseCode, p.product_unit as Unit,
 		                               sum(wps.Balance) as Beginning, 0 as Debit, 0 as Credit
 		                              
 		                          from
-		                            warehouse_product_stock_cutoff wps
+		                            warehouse_product_stock wps
 		                            join product p on wps.ItemCode=p.id
 		                            join warehouse w on wps.Warehouse=w.id
 
@@ -296,138 +292,13 @@ class Lookup extends REST_Controller
 		                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
 		                          group by p.id, w.id    
 		                      
-		                      UNION ALL
-
-		                        /*---------------------------------------------------------------------------------------*/ 
-		                        /*---MUTASI TRANSAKSI--------------------------------------------------------------------*/ 
-		                        /*---------------------------------------------------------------------------------------*/
-		                          
-		                        /*-- Item Adjustment (+/-) */   
-		                        select p.id as ItemCode, p.name as ItemName, w.id as WarehouseCode, p.product_unit as Unit,
-		                             0 as Beginning, 
-		                             sum(case when wp.stock >= 1  then wp.stock else 0 end) as Debit, 
-		                             sum(case when wp.stock <= -1 then (wp.stock * -1) else 0 end) as Credit
-		                        from 
-		                          warehouse_product wp
-		                           join product p on wp.product_id = p.id
-		                           join warehouse w on wp.warehouse_id=w.id
-		                        where 
-		                          wp.is_active = 1 AND
-		                            (
-		                                (IFNULL(@Balance_last_in, 0) != 0 
-		                                    AND wp.arrival_date > @Balance_last_in 
-		                                    AND wp.arrival_date <= NOW()
-		                                )
-		                                OR 
-		                                (IFNULL(@Balance_last_in, 0) = 0 
-		                                    AND wp.arrival_date <= NOW()
-		                                )
-		                            )
-		                            AND w.id = '$cmbWarehouse'
-		                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')  
-		                        group by p.id, w.id
-
-		                      UNION ALL
-
-		                        /*-- Outlet Purchase Return/Order (+/-) */ 
-		                        select p.id as ItemCode, p.name as ItemName, w.id as WarehouseCode, p.product_unit as Unit,
-		                             0 as Beginning,
-		                             sum(case when opo.basestock = 1  then opoi.qty else 0 end) as Debit, 
-		                             sum(case when opo.basestock = -1 then opoi.qty else 0 end) as Credit
-
-		                        from
-		                          outlet_purchase_order_item opoi
-		                           join product p on opoi.product_id=p.id
-		                           join outlet_purchase_order opo on opoi.po_id=opo.id
-		                           join outlet_purchase_order_log opol on opol.id=opo.id
-		                           LEFT JOIN actor aopof on opol.payment_verificator_id=aopof.id
-		                           JOIN warehouse w on opo.warehouse_id=w.id
-		                         where 
-		                           ( (opo.doctype = 'PR') OR (opo.doctype = 'PO') ) AND
-		                            ifnull(aopof.step,0) != 2 AND
-		                            (
-		                                (IFNULL(@Balance_last_in, 0) != 0 
-		                                    AND opo.purchase_date > @Balance_last_in 
-		                                    AND opo.purchase_date <= NOW()
-		                                )
-		                                OR 
-		                                (IFNULL(@Balance_last_in, 0) = 0 
-		                                    AND opo.purchase_date <= NOW()
-		                                )
-		                            )
-		                            AND w.id = '$cmbWarehouse'
-		                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
-		                          group by p.id, w.id   
-
-		                      
-		                      UNION ALL
-		                       
-
-		                        /*-- Item Transfer In/Out (+/-) */ 
-		                        select p.id as ItemCode, p.name as ItemName, w.id as WarehouseCode, p.product_unit as Unit,
-		                             0 as Beginning, 
-		                             sum(case when itd.BaseStock = 1  then itd.QtyBase else 0 end) as Debit, 
-		                             sum(case when itd.BaseStock = -1 then itd.QtyBase else 0 end) as Credit
-		                        from 
-		                         titemtransferdtl itd
-		                          join product p on itd.ItemID=p.id
-		                          JOIN warehouse w on itd.WarehouseID=w.id
-		                        where 
-		                           itd.Void = 0 AND 
-		                           (
-		                                (IFNULL(@Balance_last_in, 0) != 0 
-		                                    AND itd.Date > @Balance_last_in 
-		                                    AND itd.Date <= NOW()
-		                                )
-		                                OR 
-		                                (IFNULL(@Balance_last_in, 0) = 0 
-		                                    AND itd.Date <= NOW()
-		                                )
-		                            )
-		                            AND w.id = '$cmbWarehouse'
-		                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
-		                          group by p.id, w.id 
-
-
-
-		                      UNION ALL
-
-		                      /*-- MAO (-) */ 
-		                      select p.id as ItemCode, p.name as ItemName, w.id as WarehouseCode, p.product_unit as Unit,
-		                           0 as Beginning, 
-		                           0 as Debit, 
-		                           sum(maoip.qty) as Credit
-		                      from 
-		                       mitra_admission_order mao
-		                        join mitra_admission_order_item_paket maoip on maoip.mao_id=mao.id
-		                        join product p on maoip.product_id=p.id
-		                        JOIN warehouse w on mao.warehouse_id=w.id
-		                        join user u on mao.id_user=u.id
-		                      where 
-		                         /*REVIEW YA..*/
-		                         mao.submission_accepted = 1 AND
-		                         (
-		                              (IFNULL(@Balance_last_in, 0) != 0 
-		                                  AND mao.order_date > @Balance_last_in 
-		                                  AND mao.order_date <= NOW()
-		                              )
-		                              OR 
-		                              (IFNULL(@Balance_last_in, 0) = 0 
-		                                  AND mao.order_date <= NOW()
-		                              )
-		                          )
-		                          AND w.id = '$cmbWarehouse'
-		                          AND ('$cmbitemID' = '' OR p.id = '$cmbitemID') 
-		                        group by p.id, w.id 
-		                                                 
+		                       /* sudah dibersihkan union all nya*/
 		                                  
 		                      ) as x 
 		                     Group by x.ItemCode, x.WarehouseCode
 		                    ) as y
 		                    Group by y.ItemCode, y.WarehouseCode";
 		               
-		      
-		          $this->m_model->execSQL($queryB1);
 		          $this->m_model->execSQL($queryB2);
 
           } 
