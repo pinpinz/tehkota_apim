@@ -64,7 +64,7 @@ class Stock_cek_outlet extends REST_Controller
 
                    p.qty_conv_cup, p.qty_conv_biang, p.qty_conv_bubuk, p.qty_conv_makanan,
                    p.created_user_id, p.created_date, p.edited_user_id, p.edited_date, 
-                   t.ItemCode, t.ItemName, 
+                   p.id as ItemCode, p.name as ItemName,  
                    CASE
                        WHEN p.product_type IN ('biang teh','etc') THEN 1000000
                        ELSE IFNULL(t.Balance,0)
