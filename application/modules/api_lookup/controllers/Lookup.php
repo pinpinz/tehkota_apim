@@ -195,50 +195,11 @@ class Lookup extends REST_Controller
           		 $cmbWarehouse = $outlet;
 
 			     $queryB2 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as
-			                  select ItemCode, ItemName, WarehouseCode, ifnull(sum(Beginning+Debit-Credit),0) as Balance
-			                      FROM (
-			                         
-			                      select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
+			                  SELECT * 
+			                   FROM outlet_product_stock 
+			                    WHERE Outlet = '$cmbWarehouse'"; 
 
-			                            /*-------------------------------------------------------------------------------------------*/
-			                            /*---SALDO AWAL------------------------------------------------------------------------------*/
-			                            /*-------------------------------------------------------------------------------------------*/
-
-			                            /*-- Stock Umum --*/
-			                              select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-			                                   sum(ops.Balance) as Beginning, 0 as Debit, 0 as Credit
-			                                  
-			                              from
-			                                outlet_product_stock ops
-			                                join product p on ops.ItemCode=p.id
-			                                join product_category pc on p.product_category=pc.id and pc.non_stock=0
-			                                join outlet o on o.id=ops.Outlet
-
-			                              where 
-			                                 ops.Balance_last_in <= now()
-			                                 AND o.id = '$cmbWarehouse'
-			                                 AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
-			                              group by p.id, o.id                                        
-			                          
-			                          /**************************CLEAR SEMUA DITARUH DI TABLE outlet_product_stock*************************************/
-			                            
-			                            /*---------------------------------------------------------------------------------------*/ 
-			                            /*---MUTASI TRANSAKSI  tanpa SO----------------------------------------------------------*/ 
-			                            /*---------------------------------------------------------------------------------------*/
-			                               
-			                            /*====================================================================================*/
-			                             /*........TANPA UNION TABLE SO YA............*/
-			                            /*====================================================================================*/       
-
-			                          /**************************CLEAR SEMUA DITARUH DI TABLE outlet_product_stock**************************************/  
-			                                  
-			                      ) as x 
-			                      Group by x.ItemCode, x.WarehouseCode
-			                    ) as y
-			                    Group by y.ItemCode, y.WarehouseCode";
-
-			                    
-			               $this->m_model->execSQL($queryB2);
+			     $this->m_model->execSQL($queryB2);
 
           }else if ($case == 'po'){
 
@@ -266,40 +227,12 @@ class Lookup extends REST_Controller
 	         $rs = $this->m_model->execSQL($queryz)->row();
              $cmbWarehouse = $rs->warehouse_id;
 
-
 		     $queryB2 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as
-		                  select ItemCode, ItemName, WarehouseCode, ifnull(sum(Beginning+Debit-Credit),0) as Balance
-		                      FROM (
-		                         
-		                      select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
-		                          
-		                        /*-------------------------------------------------------------------------------------------*/
-		                        /*---SALDO AWAL------------------------------------------------------------------------------*/
-		                        /*-------------------------------------------------------------------------------------------*/
-
-		                        /*-- Stock Umum --*/
-		                          select p.id as ItemCode, p.name as ItemName, w.id as WarehouseCode, p.product_unit as Unit,
-		                               sum(wps.Balance) as Beginning, 0 as Debit, 0 as Credit
-		                              
-		                          from
-		                            warehouse_product_stock wps
-		                            join product p on wps.ItemCode=p.id
-		                            join warehouse w on wps.Warehouse=w.id
-
-		                          where 
-		                            wps.Balance_last_in <= now()
-		                            AND w.id = '$cmbWarehouse'
-		                            AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
-		                          group by p.id, w.id    
-		                      
-		                       /* sudah dibersihkan union all nya*/
-		                                  
-		                      ) as x 
-		                     Group by x.ItemCode, x.WarehouseCode
-		                    ) as y
-		                    Group by y.ItemCode, y.WarehouseCode";
+		                  SELECT * 
+		                   FROM warehouse_product_stock 
+		                    WHERE Warehouse = '$cmbWarehouse' ";
 		               
-		          $this->m_model->execSQL($queryB2);
+		     $this->m_model->execSQL($queryB2);
 
           } 
 
@@ -407,17 +340,23 @@ class Lookup extends REST_Controller
 				                                     when '$case' = 'so' then concat('".root_image()."', pm.image_media_outlet) 
 				                                   END as image_media, 
 				                                     c.id as campaign_id, c.campaign_name, c.start_date, c.end_date, c.discount_percent, p.product_type, pc.non_stock,
-				                                       CASE
-									                    WHEN 
-									                     p.product_type = 'biang teh' THEN 1000000
-									                    WHEN 
-									                     p.product_type = 'etc' THEN 1000000  
-									                    ELSE
-									                      ifnull(t.Balance,0)
-									                  END as Balance, 
+				                                      CASE 
+				                                       when '$case' = 'po' then 
+                                                         ifnull(t.Balance,0)
+                                                       when '$case' = 'so' then
+					                                       CASE
+										                    WHEN 
+										                     p.product_type = 'biang teh' THEN 1000000
+										                    WHEN 
+										                     p.product_type = 'etc' THEN 1000000  
+										                    ELSE
+										                      ifnull(t.Balance,0)
+										                  END 
+                                                       END
+									                  as Balance, 
 		                                     CASE
 				                                     when '$case' = 'po' then 
-					                                                   (select COUNT(distinct opoi.product_id) as sold 					
+					                                                   (select COUNT(distinct opoi.po_id) as sold 					
 				                                      					 from outlet_purchase_order_item opoi
 				                                      					  JOIN outlet_purchase_order_log opol on opol.id=opoi.po_id
 																	      join campaign c on opoi.campaign_id=c.id
@@ -434,10 +373,10 @@ class Lookup extends REST_Controller
 																	     opoi.doctype = 'PO' AND opoi.reff_id = 0)
 
 				                                     when '$case' = 'so' then 
-				                                      					  (select COUNT(distinct tti.product_id) as sold 					
+				                                      					  (select COUNT(distinct tti.id) as sold 					
                                                                             from tenant_transaction_item tti
                                                                              join cash_reg cr on tti.cash_register_id=cr.id
-																		     join campaign c on tti.campaign_id=c.id
+																		     join campaign c on tti.campaign_id=c.id  
 																		   where 
 																		     c.case_discount = 'diskon' and
 																		     c.id = '".$campaign."' and cr.outlet_id='".$outlet."' and
@@ -584,17 +523,23 @@ class Lookup extends REST_Controller
 
 		                                      c.qty_max, c.grand_total_min, cib.qty, (p.qty_conv_cup * cib.qty) as qty_conv_cup, (p.qty_conv_biang * cib.qty) as qty_conv_biang, (p.qty_conv_bubuk * cib.qty) as qty_conv_bubuk, (p.qty_conv_makanan * cib.qty) as qty_conv_makanan, CASE
 				                                     when '$case' = 'po' then concat('".root_image()."', pm.image_media) when '$case' = 'so' then concat('".root_image()."', pm.image_media_outlet) END as image_media, c.id as campaign_id, c.campaign_name, c.start_date, c.end_date, c.discount_percent, p.product_type, pc.non_stock, 
-				                                      CASE
-									                    WHEN 
-									                     p.product_type = 'biang teh' THEN 1000000
-									                    WHEN 
-									                     p.product_type = 'etc' THEN 1000000  
-									                    ELSE
-									                      ifnull(t.Balance,0)
-									                  END as Balance, 
+				                                       CASE 
+				                                       when '$case' = 'po' then 
+                                                         ifnull(t.Balance,0)
+                                                       when '$case' = 'so' then
+					                                       CASE
+										                    WHEN 
+										                     p.product_type = 'biang teh' THEN 1000000
+										                    WHEN 
+										                     p.product_type = 'etc' THEN 1000000  
+										                    ELSE
+										                      ifnull(t.Balance,0)
+										                  END 
+                                                       END
+									                  as Balance, 
 		                                     CASE
 				                                     when '$case' = 'po' then 
-					                                                   (select COUNT(distinct opoi.product_id) as sold 					
+				                                                       (select COUNT(distinct opoi.po_id) as sold 					
 				                                      					 from outlet_purchase_order_item opoi
 				                                      					  JOIN outlet_purchase_order_log opol on opol.id=opoi.po_id
 																	      join campaign c on opoi.campaign_id=c.id
@@ -611,10 +556,10 @@ class Lookup extends REST_Controller
 																	     opoi.doctype = 'PO' AND opoi.reff_id = 0)
 
 				                                     when '$case' = 'so' then 
-				                                      					  (select COUNT(distinct tti.product_id) as sold 					
-				                                      					  	from tenant_transaction_item tti
+																		  (select COUNT(distinct tti.id) as sold 					
+                                                                            from tenant_transaction_item tti
                                                                              join cash_reg cr on tti.cash_register_id=cr.id
-																		     join campaign c on tti.campaign_id=c.id
+																		     join campaign c on tti.campaign_id=c.id  
 																		   where 
 																		     c.case_discount = 'bundling' and
 																		     c.id = '".$campaign."' and cr.outlet_id='".$outlet."' and
@@ -731,10 +676,10 @@ class Lookup extends REST_Controller
 				                                     when '$case' = 'po' then concat('".root_image()."', pm.image_media) when '$case' = 'so' then concat('".root_image()."', pm.image_media_outlet) END as image_media, c.id as campaign_id, c.campaign_name, c.start_date, c.end_date, c.discount_percent,
 				                                     CASE
 						                                     when '$case' = 'po' then 
-							                                                   (select COUNT(distinct opo.id) as sold 					
-						                                      					 from outlet_purchase_order opo
-																			      JOIN outlet_purchase_order_log opol on opol.id=opo.id
-																			      join campaign c on opo.campaign_id=c.id
+							                                                   (select COUNT(distinct opoi.po_id) as sold 					
+						                                      					 from outlet_purchase_order_item opoi
+						                                      					  JOIN outlet_purchase_order_log opol on opol.id=opoi.po_id
+																			      join campaign c on opoi.campaign_id=c.id
 																			      left join actor aopolf on opol.payment_verificator_id=aopolf.id
 																			   where 
 																			     c.case_discount = 'voucher' and
@@ -748,10 +693,10 @@ class Lookup extends REST_Controller
 																			     opo.doctype = 'PO' AND opo.reff_id = 0)
 
 						                                     when '$case' = 'so' then 
-						                                      					  (select COUNT(distinct tto.id) as sold 					
-						                                      					  	from tenant_transaction_order tto
-		                                                                             join cash_reg cr on tto.cash_register_id=cr.id
-																				     join campaign c on tto.campaign_id=c.id
+						                                      					  (select COUNT(distinct tti.id) as sold 					
+		                                                                            from tenant_transaction_item tti
+		                                                                             join cash_reg cr on tti.cash_register_id=cr.id
+																				     join campaign c on tti.campaign_id=c.id 
 																				   where 
 																				     c.case_discount = 'voucher' and
 																				     c.id = '".$campaign."' and cr.outlet_id='".$outlet."' and
@@ -794,6 +739,11 @@ class Lookup extends REST_Controller
          	break;
       	  }         
            
+          $sql5 = "DROP TABLE Temp";
+          $this->m_model->execSQL($sql5);
+
+          $sql6 = "DROP TABLE Temp_vcpa";
+          $this->m_model->execSQL($sql6);
 
 	      if (!empty($rs)){  
 	        $result = [

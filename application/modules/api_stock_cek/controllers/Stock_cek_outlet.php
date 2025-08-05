@@ -78,8 +78,8 @@ class Stock_cek_outlet extends REST_Controller
                      LEFT JOIN product_media pm on pm.product_id = p.id 
                      
                      LEFT JOIN outlet_product_stock t on t.ItemCode = p.id and t.Outlet = '$cmbWarehouse'
-                     left join outlet o on t.Outlet=o.id
-
+                     
+                     left join outlet o on o.id = '$outlet'
                      left join reg_districts rd on o.id_district=rd.id
                      left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
 
@@ -91,6 +91,7 @@ class Stock_cek_outlet extends REST_Controller
                        AND ('$cmbitemcategoryID' = '' OR pc.id = '$cmbitemcategoryID')";                      
       
           $result = $this->m_model->execSQL($query)->result_array();
+                
     }
   
       return ($result);
