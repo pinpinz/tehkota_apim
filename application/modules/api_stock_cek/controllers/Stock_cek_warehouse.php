@@ -48,7 +48,7 @@ class Stock_cek_warehouse extends REST_Controller
       $cmbWarehouse = $warehouse;
       $cmbitemID = $product;
       $cmbitemcategoryID = $product_category_id;
-      
+
       $query = "SELECT  
                   p.id, ifnull(p.parent_id,0) as parent_id, p.product_barcode, p.file_media_barcode, p.product_category_parent, p.product_category, p.product_unit, p.product_type,
                   p.name, p.diskripsi, p.published, p.is_sall_to_outlet, 
@@ -68,8 +68,8 @@ class Stock_cek_warehouse extends REST_Controller
                     LEFT JOIN product_media pm on pm.product_id = p.id 
                     
                     LEFT JOIN warehouse_product_stock t on t.ItemCode = p.id and t.Warehouse = '$cmbWarehouse'
+                    
                     left join outlet o on o.id = '$outlet'
-
                     left join reg_districts rd on o.id_district=rd.id
                     left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
 
@@ -101,8 +101,8 @@ class Stock_cek_warehouse extends REST_Controller
                       )";                      
     
       
-          $result = $this->m_model->execSQL($query)->result_array();
-        
+          $result = $this->m_model->execSQL($query)->result_array();          
+
     }
   
       return ($result);
