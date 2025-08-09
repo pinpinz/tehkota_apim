@@ -471,6 +471,16 @@ class Transaction extends REST_Controller
 										            		$data = [];
 
 									            }else if ($rs0->close_by == null) { 
+                                                            $q1b = "DELETE FROM tenant_transaction_order_clonning
+										                                WHERE `id` in (select `id` from tenant_transaction_order_clonning 
+	                                                                    where transaction_date < concat(curdate() + interval -3 month,' 00:00:00')";   
+										                    $this->m_model->execSQL($q1b);
+
+                                                            $q2b = "DELETE FROM tenant_transaction_item_clonning
+										                                WHERE `index` in (select `index` from tenant_transaction_item_clonning 
+	                                                                    where transaction_date < concat(curdate() + interval -3 month,' 00:00:00')";   
+										                    $this->m_model->execSQL($q2b);
+
 
 												            $query1 = "INSERT INTO tenant_transaction_order 
 												                     (row_unix, cash_register_id, outlet_id, payment_method, created_by, campaign_id, discount_percent, case_discount, transaction_date, shipment, tax_amount_online, fee_courier_online, user_payment_amount, transaction_note) VALUES
@@ -478,6 +488,13 @@ class Transaction extends REST_Controller
 												                       '".$shipment."', '".$tax_amount_online."', '".$fee_courier_online."', 
 												                       '".$user_payment_amount."', '".$transaction_note."')";   
 												            $this->m_model->execSQL($query1);
+
+												            $query1b = "INSERT INTO tenant_transaction_order_clonning 
+												                     (row_unix, cash_register_id, outlet_id, payment_method, created_by, campaign_id, discount_percent, case_discount, transaction_date, shipment, tax_amount_online, fee_courier_online, user_payment_amount, transaction_note) VALUES
+												                     ('".$row_unix."', '".$cash_register_id."', '".$outlet_id."', '".$payment_method_id."', '".$user_id."', '".$campaign_id_voucher."', '".$discount_percent_voucher."', '".$case_discount_voucher."', '".$transaction_date."',
+												                       '".$shipment."', '".$tax_amount_online."', '".$fee_courier_online."', 
+												                       '".$user_payment_amount."', '".$transaction_note."')";   
+												            $this->m_model->execSQL($query1b);
 
 											           	    $query2 = "SELECT tto.id, cr.outlet_id, m.tax_percent FROM tenant_transaction_order tto
 												                       LEFT JOIN cash_reg cr on tto.cash_register_id=cr.id
@@ -524,6 +541,12 @@ class Transaction extends REST_Controller
 												                              ('".$id."', '".$cash_register_id."', '".$transaction_date."', '".$payment_method_id."', '".$logical_number_invoice."', '".$product_id."', '".$bundling_qty."', '".$qty."', '".$price."', '".$total_price."',  
 												                               '".$campaign_id."', '".$discount_percent."', '".$case_discount."', '".$note_item."')";   
 												                    $this->m_model->execSQL($query3);
+
+												                    $query3b = "INSERT INTO tenant_transaction_item_clonning 
+												                              (id, cash_register_id, transaction_date, payment_method, invoice_num, product_id, bundling_qty, quantity, price, total_price, campaign_id, discount_percent, case_discount, additional_note) VALUES
+												                              ('".$id."', '".$cash_register_id."', '".$transaction_date."', '".$payment_method_id."', '".$logical_number_invoice."', '".$product_id."', '".$bundling_qty."', '".$qty."', '".$price."', '".$total_price."',  
+												                               '".$campaign_id."', '".$discount_percent."', '".$case_discount."', '".$note_item."')";   
+												                    $this->m_model->execSQL($query3b);
 													                
                                                                     
                                                                     //=======================update stock===========================//
@@ -564,6 +587,12 @@ class Transaction extends REST_Controller
 						                                               payment_amount='".$payment_amount."', payment_amount_plus_tax='".$payment_amount_plus_tax."' 
 												                       WHERE id='".$id."'";   
 												            $this->m_model->execSQL($query4);
+
+												            $query4b = "UPDATE tenant_transaction_order_clonning SET invoice_num='".$logical_number_invoice."',
+						                                               tax_percent='".$tax_percent."', tax_amount='".$tax_amount."', discount_amount='".$discount_amount."',
+						                                               payment_amount='".$payment_amount."', payment_amount_plus_tax='".$payment_amount_plus_tax."' 
+												                       WHERE id='".$id."'";   
+												            $this->m_model->execSQL($query4b);
 
 									        			    $status = true;
 										            		$message ='Success Input Data';
@@ -956,6 +985,10 @@ class Transaction extends REST_Controller
 										            $query1 = "DELETE FROM tenant_transaction_item
 										                       WHERE `index` in (SELECT `index` FROM tenant_transaction_item WHERE id = '".$id."')";   
 										            $this->m_model->execSQL($query1);
+
+										            $query1b = "DELETE FROM tenant_transaction_item_clonning
+										                       WHERE `index` in (SELECT `index` FROM tenant_transaction_item_clonning WHERE id = '".$id."')";   
+										            $this->m_model->execSQL($query1b);
 	                                                
 	                                                //==========================detail===================================//
 										          	if (!empty($field_data['detail'])){ 
@@ -991,6 +1024,13 @@ class Transaction extends REST_Controller
 										                               '".$qty."', '".$price."',  
 										                               '".$total_price."', '".$campaign_id."', '".$discount_percent."', '".$case_discount."','".$note_item."')";  
 										                    $this->m_model->execSQL($query2);
+
+										                    $query2b = "INSERT INTO tenant_transaction_item_clonning 
+										                              (id, cash_register_id, transaction_date, payment_method, invoice_num, product_id, bundling_qty, quantity, price, total_price, campaign_id, discount_percent, case_discount, additional_note) VALUES
+										                              ('".$id."', '".$cash_register_id."', '".$transaction_date."', '".$payment_method_id."', '".$logical_number_invoice."', '".$product_id."', '".$bundling_qty."', 
+										                               '".$qty."', '".$price."',  
+										                               '".$total_price."', '".$campaign_id."', '".$discount_percent."', '".$case_discount."','".$note_item."')";  
+										                    $this->m_model->execSQL($query2b);
 
 	                                                        //=======================update stock===========================//
 											                foreach ($rsCekStock->data as $listcs) {
@@ -1036,6 +1076,18 @@ class Transaction extends REST_Controller
 										                       payment_amount_plus_tax='".$payment_amount_plus_tax."'
 										                       WHERE id='".$id."'";   
 										            $this->m_model->execSQL($query3);
+
+										            $query3b = "UPDATE tenant_transaction_order_clonning SET cash_register_id='".$cash_register_id."', 
+										                       outlet_id='".$outlet_id."',
+										                       payment_method='".$payment_method_id."', 
+										                       created_by='".$user_id."', 
+										                       shipment='".$shipment."', tax_amount_online='".$tax_amount_online."',
+										                       fee_courier_online='".$fee_courier_online."', payment_amount='".$payment_amount."', user_payment_amount='".$user_payment_amount."', 
+										                       transaction_note='".$transaction_note."', tax_percent='".$tax_percent."', tax_amount='".$tax_amount."', 
+										                       discount_amount='".$discount_amount."',  
+										                       payment_amount_plus_tax='".$payment_amount_plus_tax."'
+										                       WHERE id='".$id."'";   
+										            $this->m_model->execSQL($query3b);
 	                                                   
 
 							        			    $status = true;
@@ -1190,6 +1242,16 @@ class Transaction extends REST_Controller
 										                       refound_date='".$refound_date."' 
 										                       WHERE id='".$id."'";   
 										            $this->m_model->execSQL($query2);
+
+										            $query1b = "UPDATE tenant_transaction_order_clonning SET is_refound='".$is_refound."', refound_user_id='".$user_id."', 
+										                       refound_note='".$refound_note."', refound_date='".$refound_date."'
+										                       WHERE id='".$id."'";   
+										            $this->m_model->execSQL($query1b);
+
+										            $query2b = "UPDATE tenant_transaction_item_clonning SET is_refound='".$is_refound."', refound_note='".$refound_note."',
+										                       refound_date='".$refound_date."' 
+										                       WHERE id='".$id."'";   
+										            $this->m_model->execSQL($query2b);
 										            //=======================update is refund========================//
 												}
                                                 //=======================update stock===========================//
