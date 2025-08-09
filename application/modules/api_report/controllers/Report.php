@@ -936,7 +936,7 @@ class Report extends REST_Controller
         $difference  = date_diff(date_create($firstDate), date_create($lastDate));
         
         $status = false;
-        if ( $difference->days <= 30 && $firstDate != '' && $lastDate != '') {
+        if ( $difference->days <= 0 && $firstDate != '' && $lastDate != '') {
            $status = true;
         }else{
            $status = false;
@@ -1036,34 +1036,34 @@ class Report extends REST_Controller
           break;
           case "pendapatan_detail": 
 
-              $query0 = "truncate table tenant_transaction_order_clonning";
-              $query00 = "truncate table tenant_transaction_item_clonning";
+              // $query0 = "truncate table tenant_transaction_order_clonning";
+              // $query00 = "truncate table tenant_transaction_item_clonning";
                       
-              $query000 = "insert into tenant_transaction_order_clonning 
-                            select tto.* from tenant_transaction_order tto
-                             where  
-                              CASE 
-                                WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                                WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                              END
-                             AND 
-                              tto.outlet_id in (".$outlet.")";
+              // $query000 = "insert into tenant_transaction_order_clonning 
+              //               select tto.* from tenant_transaction_order tto
+              //                where  
+              //                 CASE 
+              //                   WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
+              //                   WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
+              //                 END
+              //                AND 
+              //                 tto.outlet_id in (".$outlet.")";
                                 
-              $query0000 = "insert into tenant_transaction_item_clonning  
-                             select tti.* from tenant_transaction_item tti
-                             join tenant_transaction_order_clonning tto on tti.id=tto.id
-                              where  
-                               CASE 
-                                 WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                                 WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                               END
-                              AND 
-                               tto.outlet_id in (".$outlet.")";
+              // $query0000 = "insert into tenant_transaction_item_clonning  
+              //                select tti.* from tenant_transaction_item tti
+              //                join tenant_transaction_order_clonning tto on tti.id=tto.id
+              //                 where  
+              //                  CASE 
+              //                    WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
+              //                    WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
+              //                  END
+              //                 AND 
+              //                  tto.outlet_id in (".$outlet.")";
 
-              $rs0 =  $this->m_model->execSQL($query0);
-              $rs00 =  $this->m_model->execSQL($query00);
-              $rs000 =  $this->m_model->execSQL($query000);
-              $rs0000 =  $this->m_model->execSQL($query0000);
+              // $rs0 =  $this->m_model->execSQL($query0);
+              // $rs00 =  $this->m_model->execSQL($query00);
+              // $rs000 =  $this->m_model->execSQL($query000);
+              // $rs0000 =  $this->m_model->execSQL($query0000);
               
               $query = "/*-- pendapatan detail --*/ 
                       
