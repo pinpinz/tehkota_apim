@@ -471,28 +471,7 @@ class Transaction extends REST_Controller
 										            		$data = [];
 
 									            }else if ($rs0->close_by == null) { 
-                                                        //===============Hapus transaksi mulai dari 4 bulan terakhir tiap 4 bulannya bukan dihitung hari ini======//
-                                                            $q1b = "DELETE FROM tenant_transaction_order_clonning
-										                                WHERE `id` in (select `id` from tenant_transaction_order_clonning 
-		                                                                       WHERE (YEAR(transaction_date) < YEAR(DATE_SUB(CURDATE(), INTERVAL 4 MONTH)))
-																			      OR (
-																					YEAR(transaction_date) = YEAR(DATE_SUB(CURDATE(), INTERVAL 4 MONTH))
-																					AND MONTH(transaction_date) <= MONTH(DATE_SUB(CURDATE(), INTERVAL 4 MONTH))
-																				  ))";   
-										                    $this->m_model->execSQL($q1b);
-
-                                                            $q2b = "DELETE FROM tenant_transaction_item_clonning
-										                                WHERE `index` in (select `index` from tenant_transaction_item_clonning 
-	                                                                           WHERE (YEAR(transaction_date) < YEAR(DATE_SUB(CURDATE(), INTERVAL 4 MONTH)))
-																			      OR (
-																					YEAR(transaction_date) = YEAR(DATE_SUB(CURDATE(), INTERVAL 4 MONTH))
-																					AND MONTH(transaction_date) <= MONTH(DATE_SUB(CURDATE(), INTERVAL 4 MONTH))
-																				  ))";   
-										                    $this->m_model->execSQL($q2b);
-                                                        //===============Hapus transaksi mulai dari 4 bulan terakhir tiap 4 bulannya bukan dihitung hari ini======//
-
-
-
+									            	
 												            $query1 = "INSERT INTO tenant_transaction_order 
 												                     (row_unix, cash_register_id, outlet_id, payment_method, created_by, campaign_id, discount_percent, case_discount, transaction_date, shipment, tax_amount_online, fee_courier_online, user_payment_amount, transaction_note) VALUES
 												                     ('".$row_unix."', '".$cash_register_id."', '".$outlet_id."', '".$payment_method_id."', '".$user_id."', '".$campaign_id_voucher."', '".$discount_percent_voucher."', '".$case_discount_voucher."', '".$transaction_date."',
