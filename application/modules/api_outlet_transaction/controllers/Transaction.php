@@ -471,15 +471,26 @@ class Transaction extends REST_Controller
 										            		$data = [];
 
 									            }else if ($rs0->close_by == null) { 
+                                                        //===============Hapus transaksi mulai dari 4 bulan terakhir tiap 4 bulannya bukan dihitung hari ini======//
                                                             $q1b = "DELETE FROM tenant_transaction_order_clonning
 										                                WHERE `id` in (select `id` from tenant_transaction_order_clonning 
-	                                                                    where transaction_date < concat(curdate() + interval -3 month,' 00:00:00')";   
+		                                                                       WHERE (YEAR(transaction_date) < YEAR(DATE_SUB(CURDATE(), INTERVAL 4 MONTH)))
+																			      OR (
+																					YEAR(transaction_date) = YEAR(DATE_SUB(CURDATE(), INTERVAL 4 MONTH))
+																					AND MONTH(transaction_date) <= MONTH(DATE_SUB(CURDATE(), INTERVAL 4 MONTH))
+																				  ))";   
 										                    $this->m_model->execSQL($q1b);
 
                                                             $q2b = "DELETE FROM tenant_transaction_item_clonning
 										                                WHERE `index` in (select `index` from tenant_transaction_item_clonning 
-	                                                                    where transaction_date < concat(curdate() + interval -3 month,' 00:00:00')";   
+	                                                                           WHERE (YEAR(transaction_date) < YEAR(DATE_SUB(CURDATE(), INTERVAL 4 MONTH)))
+																			      OR (
+																					YEAR(transaction_date) = YEAR(DATE_SUB(CURDATE(), INTERVAL 4 MONTH))
+																					AND MONTH(transaction_date) <= MONTH(DATE_SUB(CURDATE(), INTERVAL 4 MONTH))
+																				  ))";   
 										                    $this->m_model->execSQL($q2b);
+                                                        //===============Hapus transaksi mulai dari 4 bulan terakhir tiap 4 bulannya bukan dihitung hari ini======//
+
 
 
 												            $query1 = "INSERT INTO tenant_transaction_order 
