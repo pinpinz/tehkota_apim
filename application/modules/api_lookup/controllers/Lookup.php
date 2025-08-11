@@ -676,10 +676,10 @@ class Lookup extends REST_Controller
 				                                     when '$case' = 'po' then concat('".root_image()."', pm.image_media) when '$case' = 'so' then concat('".root_image()."', pm.image_media_outlet) END as image_media, c.id as campaign_id, c.campaign_name, c.start_date, c.end_date, c.discount_percent,
 				                                     CASE
 						                                     when '$case' = 'po' then 
-							                                                   (select COUNT(distinct opoi.po_id) as sold 					
-						                                      					 from outlet_purchase_order_item opoi
-						                                      					  JOIN outlet_purchase_order_log opol on opol.id=opoi.po_id
-																			      join campaign c on opoi.campaign_id=c.id
+							                                                   (select COUNT(distinct opo.id) as sold 					
+						                                      					 from outlet_purchase_order opo
+																			      JOIN outlet_purchase_order_log opol on opol.id=opo.id
+																			      join campaign c on opo.campaign_id=c.id
 																			      left join actor aopolf on opol.payment_verificator_id=aopolf.id
 																			   where 
 																			     c.case_discount = 'voucher' and
@@ -693,10 +693,10 @@ class Lookup extends REST_Controller
 																			     opo.doctype = 'PO' AND opo.reff_id = 0)
 
 						                                     when '$case' = 'so' then 
-						                                      					  (select COUNT(distinct tti.id) as sold 					
-		                                                                            from tenant_transaction_item tti
-		                                                                             join cash_reg cr on tti.cash_register_id=cr.id
-																				     join campaign c on tti.campaign_id=c.id 
+						                                      					  (select COUNT(distinct tto.id) as sold 					
+						                                      					  	from tenant_transaction_order tto
+		                                                                             join cash_reg cr on tto.cash_register_id=cr.id
+																				     join campaign c on tto.campaign_id=c.id
 																				   where 
 																				     c.case_discount = 'voucher' and
 																				     c.id = '".$campaign."' and cr.outlet_id='".$outlet."' and
@@ -705,7 +705,7 @@ class Lookup extends REST_Controller
 															                           WHEN c.is_assign_to_all_outlet = 0 THEN FIND_IN_SET('".$outlet."', c.outlet_id) > 0
 															                         END
 															                         AND 
-																				     tto.is_refound=0)  
+																				     tto.is_refound=0)   
 															END as sold,
 															c.limit_trans				     
 					                                     
@@ -730,7 +730,7 @@ class Lookup extends REST_Controller
 		                                  where zz.available > 0";
 						   
 				   
-				   //$rs = var_dump($query2);
+				   // $rs = var_dump($query2);
 
                                 $this->m_model->execSQL($query); 
                    $recordset =  $this->m_model->execSQL($query2)->result_array();
