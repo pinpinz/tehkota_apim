@@ -1257,26 +1257,26 @@ class Report extends REST_Controller
                 if (!empty($rs1)){
                   $temp = [];
                   foreach($rs2 as $ll){
-                      if($ll['outlet_id']==$rs1->outlet_id){
+                      if($ll['outlet_id']==$rs1['outlet_id']){
                           $temp[] = $ll; 
                       }
                   }
 
                   $l = [
-                      "outlet_id"                                     => $rs1->outlet_id,
-                      "outlet_address"                                => $rs1->outlet_address,
-                      "total_payment_amount"                          => $rs1->total_payment_amount,
-                      "total_qty"                                     => $rs1->total_qty,
-                      "total_transaction"                             => $rs1->total_transaction,
-                      "total_transaction_refund"                      => $rs1->total_transaction_refund,
-                      "total_discount"                                => $rs1->total_discount,
-                      "total_payment_amount_include_discount"         => $rs1->total_payment_amount_include_discount,
-                      "total_payment_amount_online_include_discount"  => $rs1->total_payment_amount_online_include_discount,
-                      "total_payment_amount_offline_include_discount" => $rs1->total_payment_amount_offline_include_discount,
-                      "fee_online_order"                              => $rs1->fee_online_order,
-                      "total_discount_item"                           => $rs1->total_discount_item,
-                      "total_loss_all_item_do"                        => $rs1->total_loss_all_item_do,
-                      "total_loss_all_item_di"                        => $rs1->total_loss_all_item_di,  
+                      "outlet_id"                                     => $rs1['outlet_id'],
+                      "outlet_address"                                => $rs1['outlet_address'],
+                      "total_payment_amount"                          => $rs1['total_payment_amount'],
+                      "total_qty"                                     => $rs1['total_qty'],
+                      "total_transaction"                             => $rs1['total_transaction'],
+                      "total_transaction_refund"                      => $rs1['total_transaction_refund'],
+                      "total_discount"                                => $rs1['total_discount'],
+                      "total_payment_amount_include_discount"         => $rs1['total_payment_amount_include_discount'],
+                      "total_payment_amount_online_include_discount"  => $rs1['total_payment_amount_online_include_discount'],
+                      "total_payment_amount_offline_include_discount" => $rs1['total_payment_amount_offline_include_discount'],
+                      "fee_online_order"                              => $rs1['fee_online_order'],
+                      "total_discount_item"                           => $rs1['total_discount_item'],
+                      "total_loss_all_item_do"                        => $rs1['total_loss_all_item_do'],
+                      "total_loss_all_item_di"                        => $rs1['total_loss_all_item_di'],  
                       'childrens'                                     => $temp,
                   ];
 
