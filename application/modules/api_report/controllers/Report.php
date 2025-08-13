@@ -1075,77 +1075,61 @@ class Report extends REST_Controller
                                      ('$shipment' IS NULL OR '$shipment' = '' OR tto.shipment = '$shipment') "; 
                             
 
-                              $sql2 ="select o.id as outlet_id, o.outlet_address, id.DocType as doctype,
-
-                                case 
-                                 when p.product_type = 'cup' then
-                                  sum(((ifnull(vpcpa.up_price,0) + p.price) / p.qty_conv_cup) * idd.qty) 
-                                 when p.product_type = 'bubuk' then
-                                  sum(((ifnull(vpcpa.up_price,0) + p.price) / p.qty_conv_bubuk) * idd.qty)
-                                 when p.product_type = 'biang' then
-                                  sum(((ifnull(vpcpa.up_price,0) + p.price) / p.qty_conv_biang) * idd.qty)
-                                 when p.product_type = 'makanan' then
-                                  sum(((ifnull(vpcpa.up_price,0) + p.price) / p.qty_conv_makanan) * idd.qty)
-                                 when p.product_type = 'etc' then
-                                  sum(((ifnull(vpcpa.up_price,0) + p.price) ) * idd.qty)  
-                                end as total_loss_all_item_do   
-                                
-                                from titemadjustment id
-                                  join titemadjustmentdtl idd on id.ID=idd.DocID
-                                  join product p on idd.ItemID=p.id
-                                  join outlet o on id.WarehouseID=o.id
-                                  join reg_districts rd on o.id_district=rd.id
-                                  left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
-                                 where id.Doctype ='DO' and o.id in (".$outlet.") and id.Void = 0 and
-                                  (
-                                      ('$firstDate' != '' AND '$lastDate' != '' 
-                                          AND id.date >= '$firstDate' 
-                                          AND id.date <= '$lastDate'
+                              $sql2 ="select
+                                      o.id AS outlet_id, 
+                                      o.outlet_address, 
+                                      id.DocType AS doctype,
+                                      CASE 
+                                          WHEN id.DocType = 'DO' THEN 
+                                              SUM(
+                                                  CASE 
+                                                      WHEN p.product_type = 'cup' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_cup) * idd.qty
+                                                      WHEN p.product_type = 'bubuk' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_bubuk) * idd.qty
+                                                      WHEN p.product_type = 'biang' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_biang) * idd.qty
+                                                      WHEN p.product_type = 'makanan' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_makanan) * idd.qty
+                                                      WHEN p.product_type = 'etc' THEN ((IFNULL(vpcpa.up_price,0) + p.price)) * idd.qty
+                                                  END
+                                              )
+                                          WHEN id.DocType = 'DI' THEN 
+                                              SUM(
+                                                  CASE 
+                                                      WHEN p.product_type = 'cup' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_cup) * idd.qty
+                                                      WHEN p.product_type = 'bubuk' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_bubuk) * idd.qty
+                                                      WHEN p.product_type = 'biang' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_biang) * idd.qty
+                                                      WHEN p.product_type = 'makanan' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_makanan) * idd.qty
+                                                      WHEN p.product_type = 'etc' THEN ((IFNULL(vpcpa.up_price,0) + p.price)) * idd.qty
+                                                  END
+                                              )
+                                      END AS total_loss_all_item
+                                  FROM 
+                                      titemadjustment id
+                                      JOIN titemadjustmentdtl idd ON id.ID = idd.DocID
+                                      JOIN product p ON idd.ItemID = p.id
+                                      JOIN outlet o ON id.WarehouseID = o.id
+                                      JOIN reg_districts rd ON o.id_district = rd.id
+                                      LEFT JOIN v_product_category_price_area vpcpa 
+                                          ON rd.regency_id = vpcpa.id_reg_regencies 
+                                          AND (vpcpa.product_category = p.product_category OR vpcpa.product_id = p.id)
+                                  WHERE 
+                                      id.DocType IN ('DI','DO')
+                                      AND o.id IN (".$outlet.")
+                                      AND id.Void = 0
+                                      AND (
+                                          ('$firstDate' != '' AND '$lastDate' != '' 
+                                              AND id.date >= '$firstDate' 
+                                              AND id.date <= '$lastDate'
+                                          )
+                                          OR 
+                                          ('$firstDate' = '' AND '$lastDate' = '' 
+                                              AND id.date <= NOW()
+                                          )
                                       )
-                                      OR 
-                                      ('$firstDate' = '' AND '$lastDate' = '' 
-                                          AND id.date <= NOW()
-                                      )
-                                  )
-                                  group by p.id, o.id, id.ID";
-
-                              $sql3 ="select o.id as outlet_id, o.outlet_address, id.DocType as doctype,
-
-                                case 
-                                 when p.product_type = 'cup' then
-                                  sum(((ifnull(vpcpa.up_price,0) + p.price) / p.qty_conv_cup) * idd.qty) 
-                                 when p.product_type = 'bubuk' then
-                                  sum(((ifnull(vpcpa.up_price,0) + p.price) / p.qty_conv_bubuk) * idd.qty)
-                                 when p.product_type = 'biang' then
-                                  sum(((ifnull(vpcpa.up_price,0) + p.price) / p.qty_conv_biang) * idd.qty)
-                                 when p.product_type = 'makanan' then
-                                  sum(((ifnull(vpcpa.up_price,0) + p.price) / p.qty_conv_makanan) * idd.qty)
-                                 when p.product_type = 'etc' then
-                                  sum(((ifnull(vpcpa.up_price,0) + p.price) ) * idd.qty)  
-                                end as total_loss_all_item_di    
-                                
-                                from titemadjustment id
-                                  join titemadjustmentdtl idd on id.ID=idd.DocID
-                                  join product p on idd.ItemID=p.id
-                                  join outlet o on id.WarehouseID=o.id
-                                  join reg_districts rd on o.id_district=rd.id
-                                  left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
-                                 where id.Doctype ='DI' and o.id in (".$outlet.") and id.Void = 0 and
-                                  (
-                                      ('$firstDate' != '' AND '$lastDate' != '' 
-                                          AND id.date >= '$firstDate' 
-                                          AND id.date <= '$lastDate'
-                                      )
-                                      OR 
-                                      ('$firstDate' = '' AND '$lastDate' = '' 
-                                          AND id.date <= NOW()
-                                      )
-                                  )
-                                  group by p.id, o.id, id.ID";      
+                                  GROUP BY 
+                                      p.id, o.id, id.ID, id.DocType";      
 
                             $rows1 = $this->m_model->execSQL($sql1)->result_array();
                             $rows2 = $this->m_model->execSQL($sql2)->result_array();
-                            $rows3 = $this->m_model->execSQL($sql3)->result_array();
+
 
          //===================================================================================================================//
                             $grouped = [];
@@ -1255,36 +1239,15 @@ class Report extends REST_Controller
                                     ];
                                 }
 
-                                // Tambahkan nilai total_loss_all_item_di
-                                $grouped[$id]['vtotal_loss_all_item_do'] += (float)$row['total_loss_all_item_do'];
-                            }
-
-                            // Gabungkan data JSON 3 ke $grouped
-                            foreach ($rows3 as $row) {
-                                $id = $row['outlet_id'];
-
-                                if (!isset($grouped[$id])) {
-                                    $grouped[$id] = [
-                                        "voutlet_id"                                     => $row['outlet_id'], 
-                                        "voutlet_address"                                => $row['outlet_address'],
-                                        "vtotal_payment_amount"                          => 0,
-                                        "vtotal_qty"                                     => 0,
-                                        "vtotal_transaction"                             => 0,
-                                        "vtotal_transaction_refund"                      => 0,
-                                        "vtotal_discount"                                => 0,
-                                        "vtotal_payment_amount_include_discount"         => 0,
-                                        "vtotal_payment_amount_online_include_discount"  => 0,
-                                        "vtotal_payment_amount_offline_include_discount" => 0,
-                                        "vfee_online_order"                              => 0,
-                                        "vtotal_discount_item"                           => 0,
-                                        "vtotal_loss_all_item_do"                        => 0,
-                                        "vtotal_loss_all_item_di"                        => 0,
-                                    ];
+                                if ($row['doctype'] == 'DO') {
+                                  $grouped[$id]['vtotal_loss_all_item_do'] += (float)$row['total_loss_all_item'];
                                 }
-
-                                // Tambahkan nilai total_loss_all_item_di
-                                $grouped[$id]['vtotal_loss_all_item_di'] += (float)$row['total_loss_all_item_di'];
+                                              
+                                if ($row['doctype'] == 'DI') {
+                                 $grouped[$id]['vtotal_loss_all_item_di'] += (float)$row['total_loss_all_item'];
+                                }
                             }
+
          //===================================================================================================================//
 
                           foreach ($grouped as $list) {
