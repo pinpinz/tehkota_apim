@@ -471,7 +471,7 @@ class Transaction extends REST_Controller
 										            		$data = [];
 
 									            }else if ($rs0->close_by == null) { 
-
+									            	
 												            $query1 = "INSERT INTO tenant_transaction_order 
 												                     (row_unix, cash_register_id, outlet_id, payment_method, created_by, campaign_id, discount_percent, case_discount, transaction_date, shipment, tax_amount_online, fee_courier_online, user_payment_amount, transaction_note) VALUES
 												                     ('".$row_unix."', '".$cash_register_id."', '".$outlet_id."', '".$payment_method_id."', '".$user_id."', '".$campaign_id_voucher."', '".$discount_percent_voucher."', '".$case_discount_voucher."', '".$transaction_date."',
@@ -524,7 +524,6 @@ class Transaction extends REST_Controller
 												                              ('".$id."', '".$cash_register_id."', '".$transaction_date."', '".$payment_method_id."', '".$logical_number_invoice."', '".$product_id."', '".$bundling_qty."', '".$qty."', '".$price."', '".$total_price."',  
 												                               '".$campaign_id."', '".$discount_percent."', '".$case_discount."', '".$note_item."')";   
 												                    $this->m_model->execSQL($query3);
-													                
                                                                     
                                                                     //=======================update stock===========================//
 													                foreach ($rsCekStock->data as $listcs) {
@@ -564,6 +563,7 @@ class Transaction extends REST_Controller
 						                                               payment_amount='".$payment_amount."', payment_amount_plus_tax='".$payment_amount_plus_tax."' 
 												                       WHERE id='".$id."'";   
 												            $this->m_model->execSQL($query4);
+
 
 									        			    $status = true;
 										            		$message ='Success Input Data';
@@ -1036,7 +1036,6 @@ class Transaction extends REST_Controller
 										                       payment_amount_plus_tax='".$payment_amount_plus_tax."'
 										                       WHERE id='".$id."'";   
 										            $this->m_model->execSQL($query3);
-	                                                   
 
 							        			    $status = true;
 											        $message ='Success Update Data';
@@ -1190,6 +1189,7 @@ class Transaction extends REST_Controller
 										                       refound_date='".$refound_date."' 
 										                       WHERE id='".$id."'";   
 										            $this->m_model->execSQL($query2);
+
 										            //=======================update is refund========================//
 												}
                                                 //=======================update stock===========================//
