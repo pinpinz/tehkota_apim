@@ -1072,7 +1072,8 @@ class Report extends REST_Controller
                                      o.id in (".$outlet.") AND
                                      ('$user_cashier_id' IS NULL OR '$user_cashier_id' = '' OR cr.open_by = '$user_cashier_id') 
                                      AND
-                                     ('$shipment' IS NULL OR '$shipment' = '' OR tto.shipment = '$shipment') "; 
+                                     ('$shipment' IS NULL OR '$shipment' = '' OR tto.shipment = '$shipment') 
+                                     order by o.id asc"; 
                             
 
                               $sql2 ="select
