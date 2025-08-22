@@ -185,7 +185,7 @@ class Purchase extends REST_Controller
 	                }else{
 	                    if ($cek_app_web != 'web'){ 
 		                    if ($length_unix == 16) {
-								if ($ver_app >= 139) {
+								if ($ver_app >= 141) {
 							        if ($calc_stock == false){
 		                             $is_valid = true;
 								    }else if ($calc_stock == true){	
