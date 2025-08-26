@@ -88,7 +88,13 @@ class Stock_cek_outlet extends REST_Controller
                        AND ('$is_sall_only_promo' = '' OR p.is_sall_only_promo_outlet = '$is_sall_only_promo')
                        AND ('$search' = '' OR p.name LIKE CONCAT('%','$search','%'))
                        AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
-                       AND ('$cmbitemcategoryID' = '' OR pc.id = '$cmbitemcategoryID')";                      
+                       AND ('$cmbitemcategoryID' = '' OR pc.id = '$cmbitemcategoryID')
+                     ORDER BY 
+				     CASE 
+				        WHEN p.name LIKE 'jasmine%' THEN 0 
+				        ELSE 1 
+				     END,
+				     p.name ASC";                      
       
           $result = $this->m_model->execSQL($query)->result_array();
                 
