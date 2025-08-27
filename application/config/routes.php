@@ -117,6 +117,7 @@ $route['employee/change_foto_profil']      = 'api_employee/employee/change_foto_
 //======================================LOOKUP========================================================//
 $route['lookup/stock_cek/warehouse']       = 'api_stock_cek/stock_cek_warehouse/stockCek'; //_GET ?date='Y-m-d'&outlet=id&product=id      //dipakai sendiri
 $route['lookup/stock_cek/outlet']          = 'api_stock_cek/stock_cek_outlet/stockCek'; //_GET ?date='Y-m-d'&outlet=id&product=id      //dipakai sendiri
+$route['lookup/stock_cek_all_item/outlet'] = 'api_stock_cek/stock_cek_outlet/stockCekAllItem'; //_GET ?date='Y-m-d'&outlet=id&product=id      //dipakai sendiri
 
 $route['testing']   = '_api_testing/url_testing/testing'; //_GET ?date='Y-m-d'&outlet=id&product=id      //dipakai sendiri
 $route['testing_dua']   = '_api_testing/url_testing/testing_dua'; //_GET ?date='Y-m-d'&outlet=id&product=id      //dipakai sendiri
