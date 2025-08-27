@@ -42,7 +42,7 @@ class Transaction extends REST_Controller
     function getItem_get($outlet_id)
     {
       //ini untuk mengambil data array RAW
-      $myurl = base_url().'/lookup/stock_cek/outlet?outlet='.$outlet_id.'&product=&product_category_id=&search=&shipment=';
+      $myurl = base_url().'/lookup/stock_cek_all_item/outlet?outlet='.$outlet_id.'&product=&product_category_id=&search=&shipment=';
       $bearer_token = $this->input->get_request_header('Authorization');
       // $body = json_encode($field_data);
       
