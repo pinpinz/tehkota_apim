@@ -89,7 +89,9 @@ $route['profile']                   = 'api_auth/user/profile';  //_GET
 // $route['master/item/on_off_item']          = 'api_master/master/on_off_item';    //_POST
 
 //=====================================REPORT======================================================//
-$route['report/payable']                = 'api_report/report/payable'; //_GET ?outlet=
+$route['report/omset_cash_reg']            = 'api_report/report/omset_cash_reg'; //_GET ?outlet=
+
+$route['report/payable']                   = 'api_report/report/payable'; //_GET ?outlet=
 $route['report/adjust_out']                = 'api_report/report/adjust_out'; //_GET ?outlet=&firstdate=&lastdate
 $route['report/adjust_in']                 = 'api_report/report/adjust_in'; //_GET ?outlet=&firstdate=&lastdate
 $route['report/incoming']                  = 'api_report/report/incoming'; //_GET ?outlet=&firstdate=&lastdate
