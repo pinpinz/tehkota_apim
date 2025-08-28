@@ -10,6 +10,7 @@ class Stock_cek_outlet extends REST_Controller
   public function __construct($config = 'rest')
   {
     parent::__construct($config);
+    $this->load->database();
     $this->load->model('m_model');
     $this->load->library('Authorization_Token');
        

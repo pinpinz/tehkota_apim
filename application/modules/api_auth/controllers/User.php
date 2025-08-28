@@ -11,6 +11,7 @@ class User extends REST_Controller
 	public function __construct($config = 'rest')
 	{
 		parent::__construct($config);
+		$this->load->database();
 		$this->load->library('Authorization_Token');
 		$this->load->model('m_model');
 		$this->load->model('M_user', 'mu');
