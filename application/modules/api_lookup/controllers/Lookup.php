@@ -1471,7 +1471,7 @@ class Lookup extends REST_Controller
 	                          when 1 then 'LUNAS'
 	                          when 2 then 'REJECT'
 	                          end as payment_status, '' as product_id, '' as product_name, '' as product_type, '' as qty, '' as qty_conv_cup, '' as qty_conv_biang, '' as qty_conv_bubuk, '' as qty_conv_makanan,  '' as price, '' as total_price,
-	                           '' as discount_percent,
+	                           '' as discount_percent, '' as purchase_note_item,
 	                             case    
 		                           when ifnull(opol.pending_act,0) = 0 and ifnull(aopolf.step,0) = 0 and pm.payment_method = 'TRANSFER' and opoa.prof_of_payment is null then 'SEGERA LAKUKAN UPLOAD BUKTI TRANSFER'
 		                           when ifnull(opol.pending_act,0) = 0 and ifnull(aopolf.step,0) = 0 and pm.payment_method = 'TRANSFER' and opoa.prof_of_payment is not null  then CONCAT('DALAM PROSES FINANCE (sudah upload bukti transfer | CATATAN : ', opol.payment_note ,' )'  )
@@ -1543,7 +1543,7 @@ class Lookup extends REST_Controller
 			 	              SELECT '' as id, opo.id as parent_id, '' as outlet_id, '' as outlet_address,  '' as outlet_village, '' as outlet_district, '' as outlet_regency, '' as outlet_province,
             					  '' as gmap_url, '' as purchase_date, '' as purchase_datetime, '' as aopolf, '' as payment_method_id, '' as purchase_invoice, '' as payment_amount, '' as payment_amount_plus_tax, '' as shipping_amount, '' as tax_amount, '' as discount_percent_voucher, '' as discount_amount, '' as tax_percent, '' as payment_method, '' as warehouse_id, '' as courier, '' as type_courier, '' as driver_category_id, '' as driver_category_name, '' as delivery_number, '' as  purchase_note, '' as payment_verificator_note, '' as payment_verification_date, '' as po_verification_date, '' as po_shipping_date, '' as po_shipped_date, '' as id_user_received, '' as name_user_received, '' as po_received_date, '' as pending_act, '' as payment_name, '' as account_number, '' as prof_of_payment, '' as total_cash_cod, c.id as campaign_id,
             					  c.campaign_name, '' as campaign_name_voucher, c.case_discount,
-			                  '' as payment_status, p.id as product_id, p.name as product_name, p.product_type, opoi.qty, opoi.qty_conv_cup, opoi.qty_conv_biang, opoi.qty_conv_bubuk, opoi.qty_conv_makanan, opoi.price, opoi.total_price, opoi.discount_percent, '' as delivery_status, '' as show_button, '' as show_button_transfer, '' as show_button_edit
+			                  '' as payment_status, p.id as product_id, p.name as product_name, p.product_type, opoi.qty, opoi.qty_conv_cup, opoi.qty_conv_biang, opoi.qty_conv_bubuk, opoi.qty_conv_makanan, opoi.price, opoi.total_price, opoi.discount_percent, opoi.purchase_note_item, '' as delivery_status, '' as show_button, '' as show_button_transfer, '' as show_button_edit
 
 			                    FROM outlet_purchase_order opo
 	                             JOIN outlet_purchase_order_item opoi on opoi.po_id = opo.id
