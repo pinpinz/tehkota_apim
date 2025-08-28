@@ -154,7 +154,7 @@ class Transaction extends REST_Controller
 					// $payment_amount   = $field_data['payment_amount'];
 					$payment_amount   = 0;
 					$user_payment_amount   = $field_data['user_payment_amount'];
-					$transaction_note = $field_data['transaction_note'];
+					$transaction_note = $this->db->escape_str($field_data['transaction_note']);
                     
                     $length_unix = (int)(strlen($row_unix));
 					$ver_app = (int)(substr($row_unix, (strlen($row_unix)-3), 3));
@@ -502,7 +502,7 @@ class Transaction extends REST_Controller
 													            	$campaign_id 	  = $list['campaign_id'];
 																	$discount_percent = $list['discount_percent'];
 																	$case_discount    = $list['case_discount'];
-													            	$note_item = $list['note_item'];
+													            	$note_item = $this->db->escape_str($list['note_item']);
 
                                                                     if (!empty($list['bundling_qty'])){
 			                                                          $bundling_qty = $list['bundling_qty'];
@@ -638,7 +638,7 @@ class Transaction extends REST_Controller
 					// $payment_amount   = $field_data['payment_amount'];
 					$payment_amount   = 0;
 					$user_payment_amount   = $field_data['user_payment_amount'];
-					$transaction_note = $field_data['transaction_note'];
+					$transaction_note = $this->db->escape_str($field_data['transaction_note']);
 
 					foreach ($field_name as $kf => $vf) {
 					 	if (empty($field_data[$vf])) {
@@ -968,7 +968,7 @@ class Transaction extends REST_Controller
 											            	$campaign_id 	  = $list['campaign_id'];
 															$discount_percent = $list['discount_percent'];
 															$case_discount    = $list['case_discount'];
-											            	$note_item = $list['note_item'];
+											            	$note_item = $this->db->escape_str($list['note_item']);
 
 	                                                        if (!empty($list['bundling_qty'])){
 	                                                          $bundling_qty = $list['bundling_qty'];
@@ -1099,7 +1099,7 @@ class Transaction extends REST_Controller
 			     	$user_id          = $field_data['user_id'];
 			     	$outlet_id 		  = $field_data['outlet_id'];
 					$is_refound       = $field_data['is_refound'];
-					$refound_note     = $field_data['refound_note'];
+					$refound_note     = $this->db->escape_str($field_data['refound_note']);
 					$refound_date     = date('Y-m-d H:i:s');
 
 					foreach ($field_name as $kf => $vf) {
