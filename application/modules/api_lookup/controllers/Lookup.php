@@ -99,6 +99,7 @@ class Lookup extends REST_Controller
                      join user u on cr.open_by = u.id
                      join user_role ur on u.role = ur.id
                     where  
+                     ifnull(cr.close_by,0) = 0 and
                       CASE
 	                    WHEN '".$user."' != '' THEN cr.open_by = '".$user."' ELSE cr.open_by=cr.open_by 
 	                  END
