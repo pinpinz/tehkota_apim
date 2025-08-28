@@ -123,7 +123,7 @@ class Purchase extends REST_Controller
 					$campaign_id_voucher = $field_data['campaign_id'];
 					$discount_percent_voucher = $field_data['discount_percent'];
 					$case_discount_voucher    = $field_data['case_discount'];
-					$purchase_note    = $field_data['purchase_note'];
+					$purchase_note    = $this->db->escape_str($field_data['purchase_note']);
 					$driver_category_id       = $field_data['driver_category_id'];
 					$shipping_amount  = $field_data['shipping_amount'];
 					// $payment_amount   = $field_data['payment_amount'];
@@ -263,7 +263,7 @@ class Purchase extends REST_Controller
 									        'campaign_id'         => $listdtl["campaign_id"],
 									        'discount_percent' 	  => $listdtl["discount_percent"],
 									        'case_discount' 	  => $listdtl["case_discount"], 
-									        'note_item'	 		  => $listdtl["note_item"],
+									        'purchase_note_item'  => $listdtl["purchase_note_item"],
 									        'product_type' 		  => $listgi->product_type,
 									        'product_name' 		  => $listgi->name,
 									        'Balance' 		      => $listgi->Balance,
@@ -279,7 +279,7 @@ class Purchase extends REST_Controller
 									        'campaign_id'         => $listdtl["campaign_id"],
 									        'discount_percent' 	  => $listdtl["discount_percent"],
 									        'case_discount' 	  => $listdtl["case_discount"], 
-									        'note_item'	 		  => $listdtl["note_item"],
+									        'purchase_note_item'  => $listdtl["purchase_note_item"],
 									        'product_type' 		  => $listgi->product_type,
 									        'product_name' 		  => $listgi->name,
 									        'Balance' 		      => $listgi->Balance,
@@ -435,7 +435,7 @@ class Purchase extends REST_Controller
 													            	$campaign_id 	  = $list['campaign_id'];
 																	$discount_percent = $list['discount_percent'];
 																	$case_discount    = $list['case_discount'];
-													            	$purchase_note_item = $list['purchase_note_item'];
+													            	$purchase_note_item = $this->db->escape_str($list['purchase_note_item']);
 
 													            	if (!empty($list['bundling_qty'])){
 			                                                          $bundling_qty = $list['bundling_qty'];
@@ -599,7 +599,7 @@ class Purchase extends REST_Controller
 					$campaign_id_voucher = $field_data['campaign_id'];
 					$discount_percent_voucher = $field_data['discount_percent'];
 					$case_discount_voucher    = $field_data['case_discount'];
-					$purchase_note    = $field_data['purchase_note'];
+					$purchase_note    = $this->db->escape_str($field_data['purchase_note']);
 					$driver_category_id       = $field_data['driver_category_id'];
 					$shipping_amount  = $field_data['shipping_amount'];					
 					// $payment_amount   = $field_data['payment_amount'];
@@ -669,7 +669,7 @@ class Purchase extends REST_Controller
 									        'campaign_id'         => $listdtl["campaign_id"],
 									        'discount_percent' 	  => $listdtl["discount_percent"],
 									        'case_discount' 	  => $listdtl["case_discount"], 
-									        'note_item'	 		  => $listdtl["note_item"],
+									        'purchase_note_item'  => $listdtl["purchase_note_item"],
 									        'product_type' 		  => $listgi->product_type,
 									        'product_name' 		  => $listgi->name,
 									        'Balance' 		      => $listgi->Balance,
@@ -685,7 +685,7 @@ class Purchase extends REST_Controller
 									        'campaign_id'         => $listdtl["campaign_id"],
 									        'discount_percent' 	  => $listdtl["discount_percent"],
 									        'case_discount' 	  => $listdtl["case_discount"], 
-									        'note_item'	 		  => $listdtl["note_item"],
+									        'purchase_note_item'  => $listdtl["purchase_note_item"],
 									        'product_type' 		  => $listgi->product_type,
 									        'product_name' 		  => $listgi->name,
 									        'Balance' 		      => $listgi->Balance,
@@ -822,7 +822,7 @@ class Purchase extends REST_Controller
 													            	$campaign_id 	  = $list['campaign_id'];
 																	$discount_percent = $list['discount_percent'];
 																	$case_discount    = $list['case_discount'];
-													            	$purchase_note_item = $list['purchase_note_item'];
+													            	$purchase_note_item = $this->db->escape_str($list['purchase_note_item']);
 			                                                        
 			                                                        if (!empty($list['bundling_qty'])){
 			                                                          $bundling_qty = $list['bundling_qty'];
