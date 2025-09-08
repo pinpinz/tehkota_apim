@@ -11,6 +11,7 @@ class User extends REST_Controller
 	public function __construct($config = 'rest')
 	{
 		parent::__construct($config);
+		$this->load->database();
 		$this->load->library('Authorization_Token');
 		$this->load->model('m_model');
 		$this->load->model('M_user', 'mu');
@@ -69,12 +70,13 @@ class User extends REST_Controller
 	        
 				$is_login = $this->mu->check_email_pass($email, $password, $device_id);
 				if ( $is_login['is_valid'] && (($is_login['data_user']['count_user_login'] <= $this->limitLoginCashier && $is_login['data_user']['role'] == 'cashier') or ($is_login['data_user']['count_user_login'] <= $this->limitLogin && $is_login['data_user']['role'] != 'cashier')) ) {
-					// $data = [
-					// 	'destination'	=> $_POST['email'],
-					// 	'subject'		=> 'Aktivitas Login',
-					// 	'body'			=> 'v_email_login',
-					// ];
-					// $email_sended = Modules::run('helper/Send_mail/send_mail', $data);
+					$data = [
+						'destination'	=> $is_login['data_user']['email'],
+						'subject'		=> 'Aktivitas Login',
+						'body'			=> 'v_email_login',
+						'device_id'		=>  $device_id,
+					];
+					$email_sended = Modules::run('helper/Send_mail/send_mail', $data);
 					// $email_sended = true;
 
 					//if ($email_sended) {

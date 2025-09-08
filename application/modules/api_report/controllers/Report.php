@@ -10,6 +10,7 @@ class Report extends REST_Controller
   public function __construct($config = 'rest')
   {
     parent::__construct($config);
+    $this->load->database();
     $this->load->model('m_model');
     $this->load->library('Authorization_Token');
        
@@ -220,6 +221,87 @@ class Report extends REST_Controller
                            STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate'";                
         $rs =  $this->m_model->execSQL($query)->result_array();
         
+      
+      if (!empty($rs)){  
+          $result = [
+             'status' => true,
+             'message'  => 'data ditemukan',
+             'data'      => $rs,
+          ]; 
+          
+      }else{
+          $result = [
+             'status' => false,
+             'message'  => 'data tidak ditemukan',
+             'data'      => [],
+          ];
+      }
+
+         $this->response($result, REST_Controller::HTTP_OK);       
+    }
+
+    function omset_cash_reg_get()
+    {
+        $outlet = $this->input->get('outlet');
+        $user_cashier_id  = $this->input->get('user_cashier_id');
+  
+        $query  = "select * 
+                      from (
+                              select 'total_order_pcs' as payment_name, sum(tti.quantity) as total
+                                from tenant_transaction_item tti
+                                join tenant_transaction_order tto on tto.id=tti.id
+                                join product p on tti.product_id=p.id
+                                join product_category pc on p.product_category=pc.id and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
+                              where 
+                                tto.is_refound = 0 and
+                                tto.cash_register_id in (select id from cash_reg where outlet_id='$outlet' and ifnull(close_by,0) = 0)
+                                  
+                            union all
+                                
+                              select pmm.payment_name, sum(tto.payment_amount_plus_tax) as total
+                                from tenant_transaction_order tto
+                                left join payment_method_mitra pmm on tto.payment_method=pmm.id
+                              where 
+                                tto.is_refound = 0 and
+                                tto.cash_register_id in (select id from cash_reg where outlet_id='$outlet' and ifnull(close_by,0) = 0)
+                              group by pmm.id  
+
+                            union all 
+
+                              select 'total_order' as payment_name, sum(tto.payment_amount_plus_tax) as total
+                                from tenant_transaction_order tto
+                              where 
+                                tto.is_refound = 0 and
+                                tto.cash_register_id in (select id from cash_reg where outlet_id='$outlet' and ifnull(close_by,0) = 0)
+                  ) as z";                
+        $data =  $this->m_model->execSQL($query)->result_array();
+        
+        $rs = new stdClass();
+
+        // default value
+        $rs->total_order_pcs = 0;
+        $rs->details = [];
+        $rs->total_order = 0;
+
+        $index = 1;
+        foreach ($data as $row) {
+            $key = $row['payment_name'];
+            $value = (float) $row['total'];
+
+            if ($key === 'total_order_pcs') {
+                $rs->total_order_pcs = $value;
+            } elseif ($key === 'total_order') {
+                $rs->total_order = $value;
+            } else {
+                // payment method dinamis dengan index dan name
+                $rs->details[] = [
+                    "index" => $index,
+                    "name"  => $key,
+                    "total" => $value
+                ];
+                $index++;
+            }
+        }
       
       if (!empty($rs)){  
           $result = [
@@ -936,7 +1018,7 @@ class Report extends REST_Controller
         $difference  = date_diff(date_create($firstDate), date_create($lastDate));
         
         $status = false;
-        if ( $difference->days <= 7 && $firstDate != '' && $lastDate != '') {
+        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '') {
            $status = true;
         }else{
            $status = false;
@@ -1072,7 +1154,8 @@ class Report extends REST_Controller
                                      o.id in (".$outlet.") AND
                                      ('$user_cashier_id' IS NULL OR '$user_cashier_id' = '' OR cr.open_by = '$user_cashier_id') 
                                      AND
-                                     ('$shipment' IS NULL OR '$shipment' = '' OR tto.shipment = '$shipment') "; 
+                                     ('$shipment' IS NULL OR '$shipment' = '' OR tto.shipment = '$shipment') 
+                                     order by o.id asc"; 
                             
 
                               $sql2 ="select

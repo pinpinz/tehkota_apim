@@ -10,6 +10,7 @@ class Transaction extends REST_Controller
 	public function __construct($config = 'rest')
 	{
 		parent::__construct($config);
+		$this->load->database();
 		$this->load->model('m_model');
 		$this->load->library('Authorization_Token');
        
@@ -42,7 +43,7 @@ class Transaction extends REST_Controller
     function getItem_get($outlet_id)
     {
       //ini untuk mengambil data array RAW
-      $myurl = base_url().'/lookup/stock_cek/outlet?outlet='.$outlet_id.'&product=&product_category_id=&search=&shipment=';
+      $myurl = base_url().'/lookup/stock_cek_all_item/outlet?outlet='.$outlet_id.'&product=&product_category_id=&search=&shipment=';
       $bearer_token = $this->input->get_request_header('Authorization');
       // $body = json_encode($field_data);
       
@@ -153,7 +154,7 @@ class Transaction extends REST_Controller
 					// $payment_amount   = $field_data['payment_amount'];
 					$payment_amount   = 0;
 					$user_payment_amount   = $field_data['user_payment_amount'];
-					$transaction_note = $field_data['transaction_note'];
+					$transaction_note = $this->db->escape_str($field_data['transaction_note']);
                     
                     $length_unix = (int)(strlen($row_unix));
 					$ver_app = (int)(substr($row_unix, (strlen($row_unix)-3), 3));
@@ -170,7 +171,7 @@ class Transaction extends REST_Controller
 					}
                  
 					if ($length_unix == 16) {
-						if ($ver_app >= 139) {
+						if ($ver_app >= 141) {
 						   if ($calc_stock == false){
                             $is_valid = true;
 						   }else if ($calc_stock == true){	
@@ -501,7 +502,7 @@ class Transaction extends REST_Controller
 													            	$campaign_id 	  = $list['campaign_id'];
 																	$discount_percent = $list['discount_percent'];
 																	$case_discount    = $list['case_discount'];
-													            	$note_item = $list['note_item'];
+													            	$note_item = $this->db->escape_str($list['note_item']);
 
                                                                     if (!empty($list['bundling_qty'])){
 			                                                          $bundling_qty = $list['bundling_qty'];
@@ -637,7 +638,7 @@ class Transaction extends REST_Controller
 					// $payment_amount   = $field_data['payment_amount'];
 					$payment_amount   = 0;
 					$user_payment_amount   = $field_data['user_payment_amount'];
-					$transaction_note = $field_data['transaction_note'];
+					$transaction_note = $this->db->escape_str($field_data['transaction_note']);
 
 					foreach ($field_name as $kf => $vf) {
 					 	if (empty($field_data[$vf])) {
@@ -967,7 +968,7 @@ class Transaction extends REST_Controller
 											            	$campaign_id 	  = $list['campaign_id'];
 															$discount_percent = $list['discount_percent'];
 															$case_discount    = $list['case_discount'];
-											            	$note_item = $list['note_item'];
+											            	$note_item = $this->db->escape_str($list['note_item']);
 
 	                                                        if (!empty($list['bundling_qty'])){
 	                                                          $bundling_qty = $list['bundling_qty'];
@@ -1098,7 +1099,7 @@ class Transaction extends REST_Controller
 			     	$user_id          = $field_data['user_id'];
 			     	$outlet_id 		  = $field_data['outlet_id'];
 					$is_refound       = $field_data['is_refound'];
-					$refound_note     = $field_data['refound_note'];
+					$refound_note     = $this->db->escape_str($field_data['refound_note']);
 					$refound_date     = date('Y-m-d H:i:s');
 
 					foreach ($field_name as $kf => $vf) {

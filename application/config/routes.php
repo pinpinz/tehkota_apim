@@ -89,7 +89,9 @@ $route['profile']                   = 'api_auth/user/profile';  //_GET
 // $route['master/item/on_off_item']          = 'api_master/master/on_off_item';    //_POST
 
 //=====================================REPORT======================================================//
-$route['report/payable']                = 'api_report/report/payable'; //_GET ?outlet=
+$route['report/omset_cash_reg']            = 'api_report/report/omset_cash_reg'; //_GET ?outlet=
+
+$route['report/payable']                   = 'api_report/report/payable'; //_GET ?outlet=
 $route['report/adjust_out']                = 'api_report/report/adjust_out'; //_GET ?outlet=&firstdate=&lastdate
 $route['report/adjust_in']                 = 'api_report/report/adjust_in'; //_GET ?outlet=&firstdate=&lastdate
 $route['report/incoming']                  = 'api_report/report/incoming'; //_GET ?outlet=&firstdate=&lastdate
@@ -117,6 +119,7 @@ $route['employee/change_foto_profil']      = 'api_employee/employee/change_foto_
 //======================================LOOKUP========================================================//
 $route['lookup/stock_cek/warehouse']       = 'api_stock_cek/stock_cek_warehouse/stockCek'; //_GET ?date='Y-m-d'&outlet=id&product=id      //dipakai sendiri
 $route['lookup/stock_cek/outlet']          = 'api_stock_cek/stock_cek_outlet/stockCek'; //_GET ?date='Y-m-d'&outlet=id&product=id      //dipakai sendiri
+$route['lookup/stock_cek_all_item/outlet'] = 'api_stock_cek/stock_cek_outlet/stockCekAllItem'; //_GET ?date='Y-m-d'&outlet=id&product=id      //dipakai sendiri
 
 $route['testing']   = '_api_testing/url_testing/testing'; //_GET ?date='Y-m-d'&outlet=id&product=id      //dipakai sendiri
 $route['testing_dua']   = '_api_testing/url_testing/testing_dua'; //_GET ?date='Y-m-d'&outlet=id&product=id      //dipakai sendiri

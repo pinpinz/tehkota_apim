@@ -10,6 +10,7 @@ class Stock_cek_outlet extends REST_Controller
   public function __construct($config = 'rest')
   {
     parent::__construct($config);
+    $this->load->database();
     $this->load->model('m_model');
     $this->load->library('Authorization_Token');
        
@@ -41,7 +42,7 @@ class Stock_cek_outlet extends REST_Controller
 
 
 
-  function fquerynya($method,$is_sall_only_promo,$date,$outlet,$product,$product_category_id,$search,$shipment) {     
+  function fquerynya($method,$is_sall_only_promo,$date,$outlet,$product,$product_category_id,$search,$shipment,$non_stock) {     
     if ( isset($date) && isset($outlet) ) {  
 
       $lastDate = $date;
@@ -88,7 +89,14 @@ class Stock_cek_outlet extends REST_Controller
                        AND ('$is_sall_only_promo' = '' OR p.is_sall_only_promo_outlet = '$is_sall_only_promo')
                        AND ('$search' = '' OR p.name LIKE CONCAT('%','$search','%'))
                        AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
-                       AND ('$cmbitemcategoryID' = '' OR pc.id = '$cmbitemcategoryID')";                      
+                       AND ('$cmbitemcategoryID' = '' OR pc.id = '$cmbitemcategoryID')
+                       AND ('$non_stock' = '' OR pc.non_stock = '$non_stock')
+                  ORDER BY 
+      				     CASE 
+      				        WHEN p.name LIKE 'jasmine%' THEN 0 
+      				        ELSE 1 
+      				     END,
+      				     p.name ASC";                      
       
           $result = $this->m_model->execSQL($query)->result_array();
                 
@@ -130,13 +138,14 @@ class Stock_cek_outlet extends REST_Controller
       $shipment = '';
       $product  = '';
       $product_category_id = '';
+      $non_stock = '';
       $date   = date('Y-m-d H:i:s');
       $field_data = json_decode(file_get_contents('php://input'), true);
       $payment_amount = $field_data['payment_amount'];
 
       $outlet = $field_data['outlet_id'];
 
-      $stok = $this->fquerynya($method,$is_sall_only_promo,$date,$outlet,$product,$product_category_id,$search,$shipment);
+      $stok = $this->fquerynya($method,$is_sall_only_promo,$date,$outlet,$product,$product_category_id,$search,$shipment,$non_stock);
 
     //===============================cek campaign========================================//  
       $campaign = $this->cekCampaign($field_data['campaign_id'],$outlet);
@@ -265,12 +274,13 @@ function stockCek_Current_post(){
       $shipment = '';
       $product  = '';
       $product_category_id = '';
+      $non_stock = '';
       $date   = date('Y-m-d H:i:s');
       $field_data = json_decode(file_get_contents('php://input'), true);
        
       $outlet = $field_data['outlet_id'];
 
-      $stok = $this->fquerynya($method,$is_sall_only_promo,$date,$outlet,$product,$product_category_id,$search,$shipment);
+      $stok = $this->fquerynya($method,$is_sall_only_promo,$date,$outlet,$product,$product_category_id,$search,$shipment,$non_stock);
 
     if (!empty($field_data['detail'])){ 
       foreach ($field_data['detail'] as $list) {
@@ -315,11 +325,37 @@ function stockCek_Current_post(){
 
   }
 
+  function stockCekAllItem_get(){ // ini untuk hit internal mengambil cup / bowl di transaksi
+      $method = 'SO';
+      $is_sall_only_promo = 0;
+      $non_stock = '';
+      $date   = date('Y-m-d H:i:s');
+      $rs= $this->fquerynya($method,$is_sall_only_promo,$date,$_GET['outlet'],$_GET['product'],$_GET['product_category_id'],$_GET['search'],$_GET['shipment'],$non_stock);
+
+      if (!empty($rs)){
+          $result = [
+            'status'  => true,
+            'message' => 'Success',
+            'data'    => $rs,
+          ];
+        $this->response($result, REST_Controller::HTTP_OK);
+      }else{
+          $result = [
+            'status'  => false,
+            'message' => 'Inputkan [outlet,product,product_category_id] dengan benar.... kosongi parameter product bila ingin munculkan semua produk',
+            'data'    => [],
+          ];   
+        $this->response($result, REST_Controller::HTTP_OK);
+      }  
+
+  }
+
   function stockCek_get(){
       $method = 'SO';
       $is_sall_only_promo = 0;
+      $non_stock = 0;
       $date   = date('Y-m-d H:i:s');
-      $rs= $this->fquerynya($method,$is_sall_only_promo,$date,$_GET['outlet'],$_GET['product'],$_GET['product_category_id'],$_GET['search'],$_GET['shipment']);
+      $rs= $this->fquerynya($method,$is_sall_only_promo,$date,$_GET['outlet'],$_GET['product'],$_GET['product_category_id'],$_GET['search'],$_GET['shipment'],$non_stock);
 
       if (!empty($rs)){
           $result = [

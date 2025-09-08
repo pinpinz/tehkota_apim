@@ -10,6 +10,7 @@ class Token extends REST_Controller
 	public function __construct()
 	{
 		parent::__construct();
+		$this->load->database();
 		$this->load->library('Authorization_Token');
 		$this->load->model('M_token', 'mt');
 	}
