@@ -1371,36 +1371,77 @@ class Report extends REST_Controller
                             }        
                           } 
 
-              $query2 = "/*-- pendapatan detail 2--*/
-                            SELECT
-                               o.id as outlet_id, o.outlet_address, pmm.payment_name, count(tto.id) as total_transaction, sum(tto.payment_amount_plus_tax) as total_payment_amount
-                                
-                              FROM tenant_transaction_order tto
-                               join cash_reg cr on tto.cash_register_id=cr.id
-                               JOIN outlet o on cr.outlet_id=o.id
-                               JOIN payment_method_mitra pmm on tto.payment_method=pmm.id
-                              where 
-                             CASE 
-                                 WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                                 WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                             END
-                             AND  
-                               tto.is_refound = 0 AND
-                               o.id in (".$outlet.") AND
-                               CASE 
-                                  WHEN '$user_cashier_id' != '' or '$user_cashier_id' != null THEN cr.open_by = '$user_cashier_id'
-                                  WHEN '$user_cashier_id' = '' or '$user_cashier_id' = null THEN cr.open_by = cr.open_by
-                               END
-                               AND
-                               CASE 
-                                  WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                                  WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                               END 
-                            group by o.id, o.outlet_address, tto.payment_method";
+                      
+                          $query2  ="/*-- pendapatan detail 2--*/
+                                  SELECT
+                                     o.id as outlet_id, o.outlet_address, tto.payment_method, pmm.payment_name, tto.id, tto.payment_amount_plus_tax
+                                      
+                                    FROM tenant_transaction_order tto
+                                     join cash_reg cr on tto.cash_register_id=cr.id
+                                     JOIN outlet o on cr.outlet_id=o.id
+                                     JOIN payment_method_mitra pmm on tto.payment_method=pmm.id
+                                           
+                                           where 
+                                           (
+                                            ('$firstDate' != '' AND '$lastDate' != '' 
+                                                AND tto.transaction_date >= '$firstDate' 
+                                                AND tto.transaction_date <= '$lastDate'
+                                            )
+                                            OR 
+                                            ('$firstDate' = '' AND '$lastDate' = '' 
+                                                AND tto.transaction_date <= NOW()
+                                            )
+                                           )
+                                         AND 
+                                          tto.is_refound = 0 AND 
+                                           o.id in (".$outlet.") AND
+                                           ('$user_cashier_id' IS NULL OR '$user_cashier_id' = '' OR cr.open_by = '$user_cashier_id') 
+                                           AND
+                                           ('$shipment' IS NULL OR '$shipment' = '' OR tto.shipment = '$shipment') 
+                                           order by o.id asc"; 
 
-            if (strpos($outlet,",") == true) {
+                          $rows = $this->m_model->execSQL($query2)->result_array();
+                            
+                          
+                        //===================================================================================================================//
+                           
+                            // olah di PHP
+                            $groupeddtl = [];
+                            foreach ($rows as $row) {
+                                $outletId    = $row['outlet_id'];
+                                $outletAddress = $row['outlet_address'];
+                                $paymentMethod = $row['payment_method'];
+                                $paymentName   = $row['payment_name'];
+
+                                if (!isset($groupeddtl[$outletId][$paymentMethod])) {
+                                    $groupeddtl[$outletId][$paymentMethod] = [
+                                        'outlet_id'            => $outletId,
+                                        'outlet_address'       => $outletAddress,
+                                        'payment_method'       => $paymentMethod,
+                                        'payment_name'         => $paymentName,
+                                        'total_transaction'    => 0,
+                                        'total_payment_amount' => 0,
+                                    ];
+                                }
+
+                                $groupeddtl[$outletId][$paymentMethod]['total_transaction'] += 1;
+                                $groupeddtl[$outletId][$paymentMethod]['total_payment_amount'] += $row['payment_amount_plus_tax'];
+                            }
+
+                            // kalau mau flat array
+                            
+                            foreach ($groupeddtl as $list) {
+                                foreach ($list as $summary) {
+                                    $rs2[] = $summary;
+                                }
+                            }
+
+                            
+                      //===================================================================================================================//    
+
+          if (strpos($outlet,",") == true) {
                 // $rs1 =  $this->m_model->execSQL($query)->result_array();
-                $rs2 =  $this->m_model->execSQL($query2)->result_array();
+                //$rs2 =  $this->m_model->execSQL($query2)->result_array();
               
                 //=================================Array Parent Child Tanpa Field Yang Sama=======================================//
                 if (!empty($rs1)){
@@ -1422,7 +1463,7 @@ class Report extends REST_Controller
           
           }else{
                 // $rs1 =  $this->m_model->execSQL($query)->row();
-                $rs2 =  $this->m_model->execSQL($query2)->result_array();
+                //$rs2 =  $this->m_model->execSQL($query2)->result_array();
                 
                 //=================================Array Parent Child Tanpa Field Yang Sama=======================================//
                 if (!empty($rs1)){
