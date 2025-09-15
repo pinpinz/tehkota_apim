@@ -1378,32 +1378,29 @@ class Lookup extends REST_Controller
 			               left join payment_method_mitra pmm on tto.payment_method = pmm.id
 			               left join campaign c on c.id = tti.campaign_id
 			               left join campaign cc on cc.id = tto.campaign_id
-                            where 
-                               CASE
-	                             WHEN '".$user."' != '' THEN cr.open_by = '".$user."' ELSE cr.open_by=cr.open_by 
-	                           END
-	                           AND
-                               CASE
-	                             WHEN '".$outlet."' != '' THEN tto.outlet_id = '".$outlet."' ELSE tto.outlet_id=tto.outlet_id 
-	                           END
-	                           AND
-	                           CASE
-	                             WHEN '".$cash_register_id."' != '' THEN tto.cash_register_id = '".$cash_register_id."' ELSE tto.cash_register_id=tto.cash_register_id 
-	                           END
-	                           AND
-	                           CASE  
-		                                 WHEN '".$payment_method."' = 'cash' THEN pmm.payment_method = 'cash'
-                                         WHEN '".$payment_method."' = 'edc_qris' THEN pmm.payment_method = 'edc_qris'
-                                         WHEN '".$payment_method."' = 'edc_debit' THEN pmm.payment_method = 'edc_debit'
-                                         WHEN '".$payment_method."' = 'sticker_qris' THEN pmm.payment_method = 'sticker_qris'
-		                                 ELSE pmm.payment_method = pmm.payment_method
-		                               END
-		                       AND        
-	                           CASE
-	                             WHEN '".$end_date."' = '' THEN STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') LIKE '%$firstDateSO%'
-	                             WHEN '".$end_date."' != '' THEN STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate'
-	                           END
-	                          "; 
+                           
+                           where
+                            -- filter user (jika ada)
+						    ('".$user."' = '' OR cr.open_by = '".$user."')
+						    -- filter outlet (jika ada)
+						    AND ('".$outlet."' = '' OR tto.outlet_id = '".$outlet."')
+						    -- filter cash register (jika ada)
+						    AND ('".$cash_register_id."' = '' OR tto.cash_register_id = '".$cash_register_id."')
+						    -- filter payment method
+						    AND (
+						        '".$payment_method."' = '' 
+						        OR '".$payment_method."' = 'all' 
+						        OR pmm.payment_method = '".$payment_method."'
+						    )
+						    -- filter tanggal
+						    AND (
+							    ('".$end_date."' = '' 
+							        AND tto.transaction_date >= '".$firstDateSO." 00:00:00' 
+							        AND tto.transaction_date <= '".$firstDateSO." 23:59:59')
+							    OR ('".$end_date."' != '' 
+							        AND tto.transaction_date >= '".$firstDate."' 
+							        AND tto.transaction_date <= '".$lastDate."')
+							    )"; 
 		
 			        $rs =  $this->m_model->execSQL($query)->result_array();
  	            
