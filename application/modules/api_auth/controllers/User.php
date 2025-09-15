@@ -76,7 +76,7 @@ class User extends REST_Controller
 						'body'			=> 'v_email_login',
 						'device_id'		=>  $device_id,
 					];
-					$email_sended = Modules::run('helper/Send_mail/send_mail', $data);
+					// $email_sended = Modules::run('helper/Send_mail/send_mail', $data);
 					// $email_sended = true;
 
 					//if ($email_sended) {
