@@ -434,7 +434,7 @@ class Lookup extends REST_Controller
                     $query2 = "SELECT c.id as id, 0 as parent_id,
 		                                '' as product_id, '' as product_name, '' as diskripsi, '' as price, '' as price_normal, '' as sell_price, '' as sell_price_online, '' as qty_max, '' as grand_total_min, '' as qty, '' as qty_conv_cup, '' as qty_conv_biang, '' as qty_conv_bubuk, '' as qty_conv_makanan,
 		                                '' as image_media, c.id as campaign_id, c.campaign_name as campaign_name, '' as start_date, '' as end_date, c.discount_percent as discount_percent, '' as product_type, '' as non_stock, '' as Balance,
-		                                '' as sold, '' as available, '' as limit_trans		 
+		                                '' as sold, '' as available, '' as limit_trans, '' as is_product_bundle		 
 		                                 
 		                               FROM campaign c
 
@@ -458,7 +458,7 @@ class Lookup extends REST_Controller
                                      SELECT id, parent_id,
 		                                product_id,  product_name, diskripsi, price, price_normal, sell_price, sell_price_online, qty_max, grand_total_min, qty, qty_conv_cup, qty_conv_biang, qty_conv_bubuk, qty_conv_makanan, 
 		                                image_media, campaign_id, campaign_name, start_date, end_date, discount_percent, product_type, non_stock, Balance,
-		                               ifnull(sold,0) as sold, (limit_trans - ifnull(sold,0)) as available, limit_trans
+		                               ifnull(sold,0) as sold, (limit_trans - ifnull(sold,0)) as available, limit_trans, is_product_bundle
 
 	                                  FROM(
 
@@ -572,7 +572,16 @@ class Lookup extends REST_Controller
 													                         AND 
 																		     tti.is_refound=0) 
 													END as sold,
-													c.limit_trans				     
+													c.limit_trans,
+
+                                                    CASE 
+										             WHEN cib.sell_price = 0 OR cib.sell_price_online = 0 THEN 'true'
+											         WHEN MIN(CASE WHEN cib.sell_price = 0 OR cib.sell_price_online = 0 THEN 1 END) 
+											             OVER () IS NULL   -- artinya tidak ada satupun row yg harga = 0
+											             AND ROW_NUMBER() OVER (ORDER BY cib.id) = 1 
+											         THEN 'true'
+											         ELSE 'false'
+												    END AS is_product_bundle		     
 			                                     
 		                                  FROM campaign c
 		                                      join campaign_item_bundling cib on cib.campaign_id=c.id
