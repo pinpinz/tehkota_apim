@@ -101,6 +101,22 @@ class Payment_method_mitra extends REST_Controller
 										                   WHERE id = (SELECT MAX(id) as id FROM payment_method_mitra)";   
 										        $rs3 = $this->m_model->execSQL($query3)->row();
 									        
+
+                                                $timestamp = date('Y-m-d H:i:s');
+									           //=======================INSERT LOG=================================// 
+											    $queryLog1 = "SELECT concat('payment_method_mitra Add => | payment_method: ',payment_method,' / payment_name: ',payment_name,
+											                 ' / id_outlet: ',id_outlet) as activity
+												              from payment_method_mitra
+												              where id = '$rs3->id'";
+
+										        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+										        $activity = $rs_activity->activity;
+
+										        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+										                     ('".$id_user."', '".$rs3->id."', 'payment_method_mitra', '".$timestamp."', '".$activity."')";
+										                     $this->m_model->execSQL($queryLog2);
+										       //=======================INSERT LOG=================================//
+
 						          	    	    $status  = true;
 							            		$field	 = '';
 							            		$message ='Success Input Data';
@@ -194,6 +210,22 @@ class Payment_method_mitra extends REST_Controller
 						            $query3 = "SELECT * FROM payment_method_mitra
 							                   WHERE id = '".$id."'";   
 							        $rs3 = $this->m_model->execSQL($query3)->row();
+
+
+                                    $timestamp = date('Y-m-d H:i:s');
+						           //=======================INSERT LOG=================================// 
+								    $queryLog1 = "SELECT concat('payment_method_mitra Edit => | payment_method: ',payment_method,' / payment_name: ',payment_name,
+								                 ' / id_outlet: ',id_outlet) as activity
+									              from payment_method_mitra
+									              where id = '$id'";
+
+							        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+							        $activity = $rs_activity->activity;
+
+							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+							                     ('".$id_user."', '".$id."', 'payment_method_mitra', '".$timestamp."', '".$activity."')";
+							                     $this->m_model->execSQL($queryLog2);
+							       //=======================INSERT LOG=================================//
 
 					            	$status  = true;
 				            		$field	 = '';
