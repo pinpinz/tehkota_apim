@@ -26,7 +26,7 @@ class Employee extends REST_Controller
      		  $bearer_token = $this->input->get_request_header('Authorization');
      		  $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
      		  $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row()
+              $rs =  $this->m_model->execSQL($query)->row();
 
               $query2 = "call sp_kill_all_sleep_connections";
               $rs2 =  $this->m_model->execSQL($query2);
@@ -103,6 +103,14 @@ class Employee extends REST_Controller
 						                       left join user_media_attachment uma on u.id=uma.user_id
 							                   WHERE u.id='".$user_id."' and u.parent_user_id = '".$parent_user_id."'";   
 							        $rs3 = $this->m_model->execSQL($query3)->row();
+
+							        $timestamp   = date('Y-m-d H:i:s');
+
+									//=======================INSERT LOG=================================// 
+							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+							                     ('".$parent_user_id."', '', 'user', '".$timestamp."', 'UBAH PERAN PEGAWAI')";
+							                     $this->m_model->execSQL($queryLog2);
+							        //=======================INSERT LOG=================================//
 						        
 			          	    	    $status  = true;
 				            		$field	 = '';
@@ -201,6 +209,14 @@ class Employee extends REST_Controller
                                ('".$id."','".$url_path.$id.'_1.'.$extension."')";
 	              	 $this->m_model->execSQL($query);
                  }
+                    
+                    $timestamp   = date('Y-m-d H:i:s');
+
+					//=======================INSERT LOG=================================// 
+			        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+			                     ('".$id."', '', 'user_media_attachment', '".$timestamp."', 'GANTI FOTO PROFIL')";
+			                     $this->m_model->execSQL($queryLog2);
+			        //=======================INSERT LOG=================================//
 
 	               echo json_encode('Sukses Upload');
 	              

@@ -105,6 +105,18 @@ class Prof_of_payment extends REST_Controller
 			                       WHERE id_po='$id'";
 			              $this->m_model->execSQL($query);
 		                 
+                          
+                          $query3 = "SELECT * FROM outlet_purchase_order
+							         WHERE id = '$id'";   
+						  $rs3 = $this->m_model->execSQL($query3)->row();
+
+                          $timestamp   = date('Y-m-d H:i:s');
+                            
+						 //=======================INSERT LOG=================================// 
+				          $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+				                     ('$rs3->id_user', '".$id."', 'outlet_purchase_order', '".$timestamp."', 'UPLOAD BUKTI TRANSFER')";
+				                     $this->m_model->execSQL($queryLog2);
+				         //=======================INSERT LOG=================================//
 
 			              $result = [
 							'status'	=> true,
@@ -195,6 +207,13 @@ class Prof_of_payment extends REST_Controller
 			                       WHERE id='$id'";
 			              $this->m_model->execSQL($query);
 		                 
+                          $timestamp   = date('Y-m-d H:i:s');
+                            
+						 //=======================INSERT LOG=================================// 
+				          $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+				                     ('', '".$id."', 'payment_method_mitra', '".$timestamp."', 'UPLOAD FOTO PAYMENT METHOD')";
+				                     $this->m_model->execSQL($queryLog2);
+				         //=======================INSERT LOG=================================//
 
 			              $result = [
 							'status'	=> true,

@@ -227,6 +227,20 @@ class Transfer_item extends REST_Controller
 														            }
 													           	}
 
+												//=======================INSERT LOG=================================// 
+											    $queryLog1 = "SELECT concat(concat('Transfer Item Add => | date: ',ito.Date,' / Number: ',ito.Number,' / Doctype: ',ito.Doctype),' ',group_concat('product_id: ',ifnull(itodtl.ItemID,0),' / qty: ',ifnull(itodtl.Qty,0))) as activity
+												              from titemtransferoutlet ito
+												               left join titemtransferoutletdtl itodtl on ito.ID=itodtl.DocID
+												              where ito.id = '$maxIOID'";
+
+										        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+										        $activity = $rs_activity->activity;
+
+										        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+										                     ('".$CreatedEmployeeID."', '".$maxIOID."', 'titemtransferoutlet', '".$CreatedDate."', '".$activity."')";
+										                     $this->m_model->execSQL($queryLog2);
+										       //=======================INSERT LOG=================================//
+
 						        			    $status = true;
 							            		$message ='Success Input Data';
 									    }
@@ -387,6 +401,20 @@ class Transfer_item extends REST_Controller
 													            
 													            }
 												           	}
+
+											//=======================INSERT LOG=================================// 
+											    $queryLog1 = "SELECT concat(concat('Transfer Item Add => | date: ',ito.Date,' / Number: ',ito.Number,' / Doctype: ',ito.Doctype),' ',group_concat('product_id: ',ifnull(itodtl.ItemID,0),' / qty: ',ifnull(itodtl.Qty,0))) as activity
+												              from titemtransferoutlet ito
+												               left join titemtransferoutletdtl itodtl on ito.ID=itodtl.DocID
+												              where ito.id = '$maxIIID'";
+
+										        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+										        $activity = $rs_activity->activity;
+
+										        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+										                     ('".$CreatedEmployeeID."', '".$maxIIID."', 'titemtransferoutlet', '".$CreatedDate."', '".$activity."')";
+										                     $this->m_model->execSQL($queryLog2);
+										       //=======================INSERT LOG=================================//	           	
 										}		           	         
 	}
 
