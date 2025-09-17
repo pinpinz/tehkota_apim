@@ -530,9 +530,10 @@ class Purchase extends REST_Controller
 						                                //kirim pesan email ke gudang wilayah//
 
 												       //=======================INSERT LOG=================================// 
-													    $queryLog1 = "SELECT concat(concat('PO Add => | purchase_date: ',opo.purchase_date,' / purchase_invoice: ',opo.purchase_invoice),' / campaign_id: ',ifnull(opo.campaign_id,0),' / case_discount: ',ifnull(opo.case_discount,''),' ',group_concat('product_id: ',ifnull(opoi.product_id,0),' / qty: ',ifnull(opoi.qty,0),' / price: ',ifnull(opoi.price,0),' / total_price: ',ifnull(opoi.total_price,0),' / campaign_id: ',ifnull(opoi.campaign_id,0),' / case_discount: ',ifnull(opoi.case_discount,''))) as activity
+													    $queryLog1 = "SELECT concat(concat('PO Add => | purchase_date: ',opo.purchase_date,' / purchase_invoice: ',opo.purchase_invoice,' / outlet_id: ',opo.outlet_id),' / campaign_id: ',ifnull(opo.campaign_id,0),' / case_discount: ',ifnull(opo.case_discount,''),' ',group_concat('product_id: ',ifnull(opoi.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(opoi.qty,0),' / price: ',ifnull(opoi.price,0),' / total_price: ',ifnull(opoi.total_price,0),' / campaign_id: ',ifnull(opoi.campaign_id,0),' / case_discount: ',ifnull(opoi.case_discount,''))) as activity
 											              from outlet_purchase_order opo
 											               left join outlet_purchase_order_item opoi on opoi.po_id=opo.id
+											               left join product p on opoi.product_id=p.id
 											              where opo.id = '$id'";
 
 												        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
@@ -940,9 +941,10 @@ class Purchase extends REST_Controller
 							                                //kirim pesan email ke gudang wilayah//
 								                          
 								                           //=======================INSERT LOG=================================// 
-														    $queryLog1 = "SELECT concat(concat('PO Edit => | purchase_date: ',opo.purchase_date,' / purchase_invoice: ',opo.purchase_invoice),' / campaign_id: ',ifnull(opo.campaign_id,0),' / case_discount: ',ifnull(opo.case_discount,''),' ',group_concat('product_id: ',ifnull(opoi.product_id,0),' / qty: ',ifnull(opoi.qty,0),' / price: ',ifnull(opoi.price,0),' / total_price: ',ifnull(opoi.total_price,0),' / campaign_id: ',ifnull(opoi.campaign_id,0),' / case_discount: ',ifnull(opoi.case_discount,''))) as activity
+														    $queryLog1 = "SELECT concat(concat('PO Edit => | purchase_date: ',opo.purchase_date,' / purchase_invoice: ',opo.purchase_invoice,' / outlet_id: ',opo.outlet_id),' / campaign_id: ',ifnull(opo.campaign_id,0),' / case_discount: ',ifnull(opo.case_discount,''),' ',group_concat('product_id: ',ifnull(opoi.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(opoi.qty,0),' / price: ',ifnull(opoi.price,0),' / total_price: ',ifnull(opoi.total_price,0),' / campaign_id: ',ifnull(opoi.campaign_id,0),' / case_discount: ',ifnull(opoi.case_discount,''))) as activity
 												              from outlet_purchase_order opo
 												               left join outlet_purchase_order_item opoi on opoi.po_id=opo.id
+												               left join product p on opoi.product_id=p.id
 												              where opo.id = '$id'";
 
 													        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
@@ -1156,9 +1158,10 @@ class Purchase extends REST_Controller
 
 
 									//=======================INSERT LOG=================================// 
-								    $queryLog1 = "SELECT concat(concat('PO TERIMA BARANG => | purchase_date: ',opo.purchase_date,' / purchase_invoice: ',opo.purchase_invoice),' / campaign_id: ',ifnull(opo.campaign_id,0),' / case_discount: ',ifnull(opo.case_discount,''),' ',group_concat('product_id: ',ifnull(opoi.product_id,0),' / qty: ',ifnull(opoi.qty,0),' / price: ',ifnull(opoi.price,0),' / total_price: ',ifnull(opoi.total_price,0),' / campaign_id: ',ifnull(opoi.campaign_id,0),' / case_discount: ',ifnull(opoi.case_discount,''))) as activity
+								    $queryLog1 = "SELECT concat(concat('PO TERIMA BARANG => | purchase_date: ',opo.purchase_date,' / purchase_invoice: ',opo.purchase_invoice,' / outlet_id: ',opo.outlet_id),' / campaign_id: ',ifnull(opo.campaign_id,0),' / case_discount: ',ifnull(opo.case_discount,''),' ',group_concat('product_id: ',ifnull(opoi.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(opoi.qty,0),' / price: ',ifnull(opoi.price,0),' / total_price: ',ifnull(opoi.total_price,0),' / campaign_id: ',ifnull(opoi.campaign_id,0),' / case_discount: ',ifnull(opoi.case_discount,''))) as activity
 						              from outlet_purchase_order opo
 						               left join outlet_purchase_order_item opoi on opoi.po_id=opo.id
+						               left join product p on opoi.product_id=p.id
 						              where opo.id = '$po_id'";
 
 							        $rs_activity = $this->m_model->execSQL($queryLog1)->row();

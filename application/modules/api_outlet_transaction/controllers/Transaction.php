@@ -567,9 +567,10 @@ class Transaction extends REST_Controller
 
 
 													       //=======================INSERT LOG=================================// 
-														    $queryLog1 = "SELECT concat(concat('SO Add => | transaction_date: ',tto.transaction_date,' / invoice_num: ',tto.invoice_num),' / campaign_id: ',ifnull(tto.campaign_id,0),' / case_discount: ',ifnull(tto.case_discount,''),' ',group_concat('product_id: ',ifnull(tti.product_id,0),' / qty: ',ifnull(tti.quantity,0),' / price: ',ifnull(tti.price,0),' / total_price: ',ifnull(tti.total_price,0),' / campaign_id: ',ifnull(tti.campaign_id,0),' / case_discount: ',ifnull(tti.case_discount,''))) as activity
+														    $queryLog1 = "SELECT concat(concat('SO Add => | transaction_date: ',tto.transaction_date,' / invoice_num: ',tto.invoice_num,' / outlet_id: ',tto.outlet_id),' / campaign_id: ',ifnull(tto.campaign_id,0),' / case_discount: ',ifnull(tto.case_discount,''),' ',group_concat('product_id: ',ifnull(tti.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(tti.quantity,0),' / price: ',ifnull(tti.price,0),' / total_price: ',ifnull(tti.total_price,0),' / campaign_id: ',ifnull(tti.campaign_id,0),' / case_discount: ',ifnull(tti.case_discount,''))) as activity
 												              from tenant_transaction_order tto
 												               left join tenant_transaction_item tti on tto.id=tti.id
+												               left join product p on tti.product_id=p.id
 												              where tto.id = '$id'";
 
 													        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
@@ -1056,9 +1057,10 @@ class Transaction extends REST_Controller
 													$timestamp    = date('Y-m-d H:i:s');
 
 													//=======================INSERT LOG=================================// 
-												    $queryLog1 = "SELECT concat(concat('SO Edit => | transaction_date: ',tto.transaction_date,' / invoice_num: ',tto.invoice_num),' / campaign_id: ',ifnull(tto.campaign_id,0),' / case_discount: ',ifnull(tto.case_discount,''),' ',group_concat('product_id: ',ifnull(tti.product_id,0),' / qty: ',ifnull(tti.quantity,0),' / price: ',ifnull(tti.price,0),' / total_price: ',ifnull(tti.total_price,0),' / campaign_id: ',ifnull(tti.campaign_id,0),' / case_discount: ',ifnull(tti.case_discount,''))) as activity
+												    $queryLog1 = "SELECT concat(concat('SO Edit => | transaction_date: ',tto.transaction_date,' / invoice_num: ',tto.invoice_num,' / outlet_id: ',tto.outlet_id),' / campaign_id: ',ifnull(tto.campaign_id,0),' / case_discount: ',ifnull(tto.case_discount,''),' ',group_concat('product_id: ',ifnull(tti.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(tti.quantity,0),' / price: ',ifnull(tti.price,0),' / total_price: ',ifnull(tti.total_price,0),' / campaign_id: ',ifnull(tti.campaign_id,0),' / case_discount: ',ifnull(tti.case_discount,''))) as activity
 										              from tenant_transaction_order tto
 										               left join tenant_transaction_item tti on tto.id=tti.id
+										               left join product p on tti.product_id=p.id
 										              where tto.id = '$id'";
 
 											        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
@@ -1227,9 +1229,10 @@ class Transaction extends REST_Controller
 													$timestamp    = date('Y-m-d H:i:s');
 
 													//=======================INSERT LOG=================================// 
-												    $queryLog1 = "SELECT concat(concat('SO refund => | transaction_date: ',tto.transaction_date,' / invoice_num: ',tto.invoice_num),' / campaign_id: ',ifnull(tto.campaign_id,0),' / case_discount: ',ifnull(tto.case_discount,''),' ',group_concat('product_id: ',ifnull(tti.product_id,0),' / qty: ',ifnull(tti.quantity,0),' / price: ',ifnull(tti.price,0),' / total_price: ',ifnull(tti.total_price,0),' / campaign_id: ',ifnull(tti.campaign_id,0),' / case_discount: ',ifnull(tti.case_discount,''))) as activity
+												    $queryLog1 = "SELECT concat(concat('SO refund => | transaction_date: ',tto.transaction_date,' / invoice_num: ',tto.invoice_num,' / outlet_id: ',tto.outlet_id),' / campaign_id: ',ifnull(tto.campaign_id,0),' / case_discount: ',ifnull(tto.case_discount,''),' ',group_concat('product_id: ',ifnull(tti.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(tti.quantity,0),' / price: ',ifnull(tti.price,0),' / total_price: ',ifnull(tti.total_price,0),' / campaign_id: ',ifnull(tti.campaign_id,0),' / case_discount: ',ifnull(tti.case_discount,''))) as activity
 										              from tenant_transaction_order tto
 										               left join tenant_transaction_item tti on tto.id=tti.id
+										               left join product p on tti.product_id=p.id
 										              where tto.id = '$id'";
 
 											        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
