@@ -148,7 +148,9 @@ class Stock_cek_warehouse extends REST_Controller
       $date   = date('Y-m-d H:i:s');
       $field_data = json_decode(file_get_contents('php://input'), true);
       $payment_amount = $field_data['payment_amount'];
-       
+      
+      $payment_method = $_GET['payment_method'];
+
     if ($field_data['warehouse_id'] != 0){  
       $warehouse = $field_data['warehouse_id'];
     }else{
@@ -163,7 +165,10 @@ class Stock_cek_warehouse extends REST_Controller
       $campaign = $this->cekCampaign($field_data['campaign_id'],$warehouse);
       
       if (!empty($campaign)) {
-        if ($campaign->end_date >= $date and $campaign->is_active == 1 and ($campaign->count_campaign_use_voucher + 1) <= $campaign->limit_trans){
+        if ($payment_method == 4){ //4 adalah id payment method cod term
+           $campaign1_name = $campaign->campaign_name.' syarat untuk mengambil promo payment method tidak boleh COD TERM'; 
+           $campaign1_valid = false;
+        }else if ($campaign->end_date >= $date and $campaign->is_active == 1 and ($campaign->count_campaign_use_voucher + 1) <= $campaign->limit_trans){
           if ($campaign->grand_total_min <= $payment_amount){  
             $campaign1_name = ''; //$campaign->campaign_name.' berlaku';
             $campaign1_valid = true;  
@@ -188,7 +193,11 @@ class Stock_cek_warehouse extends REST_Controller
             $campaign = $this->cekCampaign($list0['campaign_id'],$warehouse);
 
             if (!empty($campaign)) {
-              if ($campaign->end_date >= $date and $campaign->is_active == 1 and ($campaign->count_campaign_use + 1) <= $campaign->limit_trans){
+              if ($payment_method == 4){ //4 adalah id payment method cod term
+                 $campaign2_name = $campaign->campaign_name.' syarat untuk mengambil promo payment method tidak boleh COD TERM'; 
+                 $campaign2_valid = false;
+                 break;
+              }else if ($campaign->end_date >= $date and $campaign->is_active == 1 and ($campaign->count_campaign_use + 1) <= $campaign->limit_trans){
                 if ($campaign->grand_total_min <= $payment_amount){  
                   $campaign2_name = ''; //$campaign->campaign_name.' berlaku';
                   $campaign2_valid = true;  
