@@ -66,10 +66,10 @@ class Purchase extends REST_Controller
       return ($result);
     }
 
-    function cekStockFirst_post($field_data,$warehouse_id)
+    function cekStockFirst_post($field_data,$warehouse_id,$payment_method_id)
     {
       //ini untuk mengambil data array RAW
-      $myurl = base_url()."lookup/stock_cek/warehouse/po?warehouse=$warehouse_id";
+      $myurl = base_url()."lookup/stock_cek/warehouse/po?warehouse=$warehouse_id&payment_method=$payment_method_id";
       $bearer_token = $this->input->get_request_header('Authorization');
       $body = json_encode($field_data);
       
@@ -294,7 +294,7 @@ class Purchase extends REST_Controller
                     // $message = [$field_data['detail']];
 
 		            if ($is_valid == true) {
-	            	        $rs = $this->cekStockFirst_post($field_data,$warehouse_id);
+	            	        $rs = $this->cekStockFirst_post($field_data,$warehouse_id,$payment_method_id);
 					        $rsCekStock = json_decode($rs);
 							            
 							if ($rsCekStock->status == false){					          
@@ -715,7 +715,7 @@ class Purchase extends REST_Controller
                     // $message = [$field_data['detail']];            
 
 		            if ($is_valid == true) {
-	            	        $rs = $this->cekStockFirst_post($field_data,$warehouse_id);
+	            	        $rs = $this->cekStockFirst_post($field_data,$warehouse_id,$payment_method_id);
 					        $rsCekStock = json_decode($rs);
 							            
 							if ($rsCekStock->status == false){					          

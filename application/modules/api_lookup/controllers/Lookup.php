@@ -86,6 +86,39 @@ class Lookup extends REST_Controller
 	  	  $this->response($result, REST_Controller::HTTP_OK);
 	}
 
+    function log_get()
+	{     
+		  $user = $this->input->get('user');
+          $firstDate = $this->input->get('start_date').' 00:00:00';
+          $lastDate = $this->input->get('start_date').' 23:59:59';
+
+          $query = "SELECT l.*,concat(ui.first_name,' ',ui.lastname) as user 
+              FROM tlog_mitra l
+               join user ui on l.user_id=ui.id
+              WHERE 
+                    STR_TO_DATE(l.datestamp, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(l.datestamp, '%Y-%m-%d') <= '$lastDate' 
+                   and ui.id = '$user'     
+              ORDER BY datestamp DESC";
+          $rs = $this->m_model->execSQL($query)->result_array();
+
+	      if (!empty($rs)){  
+	        $result = [
+				'status'	=> true,
+				'message'	=> 'data ditemukan',
+				'data'      => $rs,
+			]; 
+	      
+	      }else{
+		    $result = [
+				'status'	=> false,
+				'message'	=> 'data tidak ditemukan',
+				'data'      => [],
+			];
+		  }
+	  	  
+	  	  $this->response($result, REST_Controller::HTTP_OK);
+	}
+
     function cash_reg_get()
 	{     
 		  $outlet = $this->input->get('outlet');
@@ -1436,7 +1469,27 @@ class Lookup extends REST_Controller
 		
 			        $rs =  $this->m_model->execSQL($query)->result_array();
  	      
-			    break;  
+			    break;
+			   case "do":
+			    	$query = "SELECT ia.id, ia.Number as number_transaction, ia.Doctype as doctype, ia.Date as date, 
+				               b.outlet_address as outlet_address, ia.Notes as notes 
+						        FROM titemadjustment ia
+						         LEFT JOIN outlet b ON ia.WarehouseID = b.id 
+						       where b.id= '".$outlet."' and ia.DocType='DO' and ia.Void = 0"; 
+		
+			        $rs =  $this->m_model->execSQL($query)->result_array();
+ 	      
+			    break;
+			   case "di":
+			    	$query = "SELECT ia.id, ia.Number as number_transaction, ia.Doctype as doctype, ia.Date as date, 
+				               b.outlet_address as outlet_address, ia.Notes as notes 
+						        FROM titemadjustment ia
+						         LEFT JOIN outlet b ON ia.WarehouseID = b.id 
+						       where b.id= '".$outlet."' and ia.DocType='DI' and ia.Void = 0"; 
+		
+			        $rs =  $this->m_model->execSQL($query)->result_array();
+ 	      
+			    break;   
 			}
 	      
 		    if (!empty($rs)){  
@@ -1612,7 +1665,31 @@ class Lookup extends REST_Controller
 		
 			        $rs =  $this->m_model->execSQL($query)->result_array();
  	      
-			    break;     
+			    break; 
+			   case "do":
+			    	$query = "SELECT ia.id, ia.Number as number_transaction, ia.Doctype as doctype, ia.Date as date, 
+				               b.outlet_address as outlet_address, ia.Notes as notes, p.name as product_name, iad.Qty as qty 
+						        FROM titemadjustment ia
+						         LEFT JOIN titemadjustmentdtl iad on ia.id=iad.DocID
+						         LEFT JOIN outlet b ON ia.WarehouseID = b.id
+	  	                         JOIN product p ON iad.ItemID = p.id 
+						       where ia.DocType='DO' and ia.Void = 0 and ia.id='".$id."'"; 
+		
+			        $rs =  $this->m_model->execSQL($query)->result_array();
+ 	      
+			    break;
+			   case "di":
+			    	$query = "SELECT ia.id, ia.Number as number_transaction, ia.Doctype as doctype, ia.Date as date, 
+				               b.outlet_address as outlet_address, ia.Notes as notes, p.name as product_name, iad.Qty as qty 
+						        FROM titemadjustment ia
+						         LEFT JOIN titemadjustmentdtl iad on ia.id=iad.DocID
+						         LEFT JOIN outlet b ON ia.WarehouseID = b.id
+	  	                         JOIN product p ON iad.ItemID = p.id 
+						       where ia.DocType='DI' and ia.Void = 0 and ia.id='".$id."'"; 
+		
+			        $rs =  $this->m_model->execSQL($query)->result_array();
+ 	      
+			    break;      
 			}
 	      
 		    if (!empty($rs)){  
