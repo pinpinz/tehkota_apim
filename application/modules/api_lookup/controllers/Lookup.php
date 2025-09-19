@@ -90,9 +90,19 @@ class Lookup extends REST_Controller
 	{     
 		  $user = $this->input->get('user');
           $firstDate = $this->input->get('start_date').' 00:00:00';
-          $lastDate = $this->input->get('start_date').' 23:59:59';
+          $lastDate = $this->input->get('end_date').' 23:59:59';
 
-          $query = "SELECT l.*,concat(ui.first_name,' ',ui.lastname) as user 
+          $difference  = date_diff(date_create($firstDate), date_create($lastDate));
+        
+       	  $status = false;
+          if ( $difference->days <= 3 && $firstDate != '' && $lastDate != '') {
+             $status = true;
+          }else{
+             $status = false;
+          }
+
+        if ($status == true) { 
+          $query = "SELECT l.id,l.datestamp,l.activity,concat(ui.first_name,' ',ui.lastname) as user 
               FROM tlog_mitra l
                join user ui on l.user_id=ui.id
               WHERE 
@@ -100,7 +110,8 @@ class Lookup extends REST_Controller
                    and ui.id = '$user'     
               ORDER BY datestamp DESC";
           $rs = $this->m_model->execSQL($query)->result_array();
-
+        }
+         
 	      if (!empty($rs)){  
 	        $result = [
 				'status'	=> true,
