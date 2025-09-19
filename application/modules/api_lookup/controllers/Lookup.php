@@ -86,6 +86,39 @@ class Lookup extends REST_Controller
 	  	  $this->response($result, REST_Controller::HTTP_OK);
 	}
 
+    function log_get()
+	{     
+		  $user = $this->input->get('user');
+          $firstDate = $this->input->get('start_date').' 00:00:00';
+          $lastDate = $this->input->get('start_date').' 23:59:59';
+
+          $query = "SELECT l.*,concat(ui.first_name,' ',ui.lastname) as user 
+              FROM tlog_mitra l
+               join user ui on l.user_id=ui.id
+              WHERE 
+                    STR_TO_DATE(l.datestamp, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(l.datestamp, '%Y-%m-%d') <= '$lastDate' 
+                   and ui.id = '$user'     
+              ORDER BY datestamp DESC";
+          $rs = $this->m_model->execSQL($query)->result_array();
+
+	      if (!empty($rs)){  
+	        $result = [
+				'status'	=> true,
+				'message'	=> 'data ditemukan',
+				'data'      => $rs,
+			]; 
+	      
+	      }else{
+		    $result = [
+				'status'	=> false,
+				'message'	=> 'data tidak ditemukan',
+				'data'      => [],
+			];
+		  }
+	  	  
+	  	  $this->response($result, REST_Controller::HTTP_OK);
+	}
+
     function cash_reg_get()
 	{     
 		  $outlet = $this->input->get('outlet');
@@ -434,7 +467,7 @@ class Lookup extends REST_Controller
                     $query2 = "SELECT c.id as id, 0 as parent_id,
 		                                '' as product_id, '' as product_name, '' as diskripsi, '' as price, '' as price_normal, '' as sell_price, '' as sell_price_online, '' as qty_max, '' as grand_total_min, '' as qty, '' as qty_conv_cup, '' as qty_conv_biang, '' as qty_conv_bubuk, '' as qty_conv_makanan,
 		                                '' as image_media, c.id as campaign_id, c.campaign_name as campaign_name, '' as start_date, '' as end_date, c.discount_percent as discount_percent, '' as product_type, '' as non_stock, '' as Balance,
-		                                '' as sold, '' as available, '' as limit_trans		 
+		                                '' as sold, '' as available, '' as limit_trans, '' as is_product_bundle		 
 		                                 
 		                               FROM campaign c
 
@@ -458,7 +491,7 @@ class Lookup extends REST_Controller
                                      SELECT id, parent_id,
 		                                product_id,  product_name, diskripsi, price, price_normal, sell_price, sell_price_online, qty_max, grand_total_min, qty, qty_conv_cup, qty_conv_biang, qty_conv_bubuk, qty_conv_makanan, 
 		                                image_media, campaign_id, campaign_name, start_date, end_date, discount_percent, product_type, non_stock, Balance,
-		                               ifnull(sold,0) as sold, (limit_trans - ifnull(sold,0)) as available, limit_trans
+		                               ifnull(sold,0) as sold, (limit_trans - ifnull(sold,0)) as available, limit_trans, is_product_bundle
 
 	                                  FROM(
 
@@ -572,7 +605,16 @@ class Lookup extends REST_Controller
 													                         AND 
 																		     tti.is_refound=0) 
 													END as sold,
-													c.limit_trans				     
+													c.limit_trans,
+
+                                                    CASE 
+										             WHEN cib.sell_price = 0 OR cib.sell_price_online = 0 THEN 'true'
+											         WHEN MIN(CASE WHEN cib.sell_price = 0 OR cib.sell_price_online = 0 THEN 1 END) 
+											             OVER () IS NULL   -- artinya tidak ada satupun row yg harga = 0
+											             AND ROW_NUMBER() OVER (ORDER BY cib.id) = 1 
+											         THEN 'true'
+											         ELSE 'false'
+												    END AS is_product_bundle		     
 			                                     
 		                                  FROM campaign c
 		                                      join campaign_item_bundling cib on cib.campaign_id=c.id
@@ -1369,32 +1411,29 @@ class Lookup extends REST_Controller
 			               left join payment_method_mitra pmm on tto.payment_method = pmm.id
 			               left join campaign c on c.id = tti.campaign_id
 			               left join campaign cc on cc.id = tto.campaign_id
-                            where 
-                               CASE
-	                             WHEN '".$user."' != '' THEN cr.open_by = '".$user."' ELSE cr.open_by=cr.open_by 
-	                           END
-	                           AND
-                               CASE
-	                             WHEN '".$outlet."' != '' THEN tto.outlet_id = '".$outlet."' ELSE tto.outlet_id=tto.outlet_id 
-	                           END
-	                           AND
-	                           CASE
-	                             WHEN '".$cash_register_id."' != '' THEN tto.cash_register_id = '".$cash_register_id."' ELSE tto.cash_register_id=tto.cash_register_id 
-	                           END
-	                           AND
-	                           CASE  
-		                                 WHEN '".$payment_method."' = 'cash' THEN pmm.payment_method = 'cash'
-                                         WHEN '".$payment_method."' = 'edc_qris' THEN pmm.payment_method = 'edc_qris'
-                                         WHEN '".$payment_method."' = 'edc_debit' THEN pmm.payment_method = 'edc_debit'
-                                         WHEN '".$payment_method."' = 'sticker_qris' THEN pmm.payment_method = 'sticker_qris'
-		                                 ELSE pmm.payment_method = pmm.payment_method
-		                               END
-		                       AND        
-	                           CASE
-	                             WHEN '".$end_date."' = '' THEN STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') LIKE '%$firstDateSO%'
-	                             WHEN '".$end_date."' != '' THEN STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate'
-	                           END
-	                          "; 
+                           
+                           where
+                            -- filter user (jika ada)
+						    ('".$user."' = '' OR cr.open_by = '".$user."')
+						    -- filter outlet (jika ada)
+						    AND ('".$outlet."' = '' OR tto.outlet_id = '".$outlet."')
+						    -- filter cash register (jika ada)
+						    AND ('".$cash_register_id."' = '' OR tto.cash_register_id = '".$cash_register_id."')
+						    -- filter payment method
+						    AND (
+						        '".$payment_method."' = '' 
+						        OR '".$payment_method."' = 'all' 
+						        OR pmm.payment_method = '".$payment_method."'
+						    )
+						    -- filter tanggal
+						    AND (
+							    ('".$end_date."' = '' 
+							        AND tto.transaction_date >= '".$firstDateSO." 00:00:00' 
+							        AND tto.transaction_date <= '".$firstDateSO." 23:59:59')
+							    OR ('".$end_date."' != '' 
+							        AND tto.transaction_date >= '".$firstDate."' 
+							        AND tto.transaction_date <= '".$lastDate."')
+							    )"; 
 		
 			        $rs =  $this->m_model->execSQL($query)->result_array();
  	            
@@ -1430,7 +1469,27 @@ class Lookup extends REST_Controller
 		
 			        $rs =  $this->m_model->execSQL($query)->result_array();
  	      
-			    break;  
+			    break;
+			   case "do":
+			    	$query = "SELECT ia.id, ia.Number as number_transaction, ia.Doctype as doctype, ia.Date as date, 
+				               b.outlet_address as outlet_address, ia.Notes as notes 
+						        FROM titemadjustment ia
+						         LEFT JOIN outlet b ON ia.WarehouseID = b.id 
+						       where b.id= '".$outlet."' and ia.DocType='DO' and ia.Void = 0"; 
+		
+			        $rs =  $this->m_model->execSQL($query)->result_array();
+ 	      
+			    break;
+			   case "di":
+			    	$query = "SELECT ia.id, ia.Number as number_transaction, ia.Doctype as doctype, ia.Date as date, 
+				               b.outlet_address as outlet_address, ia.Notes as notes 
+						        FROM titemadjustment ia
+						         LEFT JOIN outlet b ON ia.WarehouseID = b.id 
+						       where b.id= '".$outlet."' and ia.DocType='DI' and ia.Void = 0"; 
+		
+			        $rs =  $this->m_model->execSQL($query)->result_array();
+ 	      
+			    break;   
 			}
 	      
 		    if (!empty($rs)){  
@@ -1606,7 +1665,31 @@ class Lookup extends REST_Controller
 		
 			        $rs =  $this->m_model->execSQL($query)->result_array();
  	      
-			    break;     
+			    break; 
+			   case "do":
+			    	$query = "SELECT ia.id, ia.Number as number_transaction, ia.Doctype as doctype, ia.Date as date, 
+				               b.outlet_address as outlet_address, ia.Notes as notes, p.name as product_name, iad.Qty as qty 
+						        FROM titemadjustment ia
+						         LEFT JOIN titemadjustmentdtl iad on ia.id=iad.DocID
+						         LEFT JOIN outlet b ON ia.WarehouseID = b.id
+	  	                         JOIN product p ON iad.ItemID = p.id 
+						       where ia.DocType='DO' and ia.Void = 0 and ia.id='".$id."'"; 
+		
+			        $rs =  $this->m_model->execSQL($query)->result_array();
+ 	      
+			    break;
+			   case "di":
+			    	$query = "SELECT ia.id, ia.Number as number_transaction, ia.Doctype as doctype, ia.Date as date, 
+				               b.outlet_address as outlet_address, ia.Notes as notes, p.name as product_name, iad.Qty as qty 
+						        FROM titemadjustment ia
+						         LEFT JOIN titemadjustmentdtl iad on ia.id=iad.DocID
+						         LEFT JOIN outlet b ON ia.WarehouseID = b.id
+	  	                         JOIN product p ON iad.ItemID = p.id 
+						       where ia.DocType='DI' and ia.Void = 0 and ia.id='".$id."'"; 
+		
+			        $rs =  $this->m_model->execSQL($query)->result_array();
+ 	      
+			    break;      
 			}
 	      
 		    if (!empty($rs)){  

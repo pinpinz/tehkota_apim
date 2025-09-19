@@ -66,10 +66,10 @@ class Purchase extends REST_Controller
       return ($result);
     }
 
-    function cekStockFirst_post($field_data,$warehouse_id)
+    function cekStockFirst_post($field_data,$warehouse_id,$payment_method_id)
     {
       //ini untuk mengambil data array RAW
-      $myurl = base_url()."lookup/stock_cek/warehouse/po?warehouse=$warehouse_id";
+      $myurl = base_url()."lookup/stock_cek/warehouse/po?warehouse=$warehouse_id&payment_method=$payment_method_id";
       $bearer_token = $this->input->get_request_header('Authorization');
       $body = json_encode($field_data);
       
@@ -186,7 +186,7 @@ class Purchase extends REST_Controller
 	                }else{
 	                    if ($cek_app_web != 'web'){ 
 		                    if ($length_unix == 16) {
-								if ($ver_app >= 141) {
+								if ($ver_app >= 142) {
 							        if ($calc_stock == false){
 		                             $is_valid = true;
 								    }else if ($calc_stock == true){	
@@ -294,7 +294,7 @@ class Purchase extends REST_Controller
                     // $message = [$field_data['detail']];
 
 		            if ($is_valid == true) {
-	            	        $rs = $this->cekStockFirst_post($field_data,$warehouse_id);
+	            	        $rs = $this->cekStockFirst_post($field_data,$warehouse_id,$payment_method_id);
 					        $rsCekStock = json_decode($rs);
 							            
 							if ($rsCekStock->status == false){					          
@@ -529,6 +529,21 @@ class Purchase extends REST_Controller
 						                                   // $st = $this->sendmail_po($id);
 						                                //kirim pesan email ke gudang wilayah//
 
+												       //=======================INSERT LOG=================================// 
+													    $queryLog1 = "SELECT concat(concat('PO Add => | purchase_date: ',opo.purchase_date,' / purchase_invoice: ',opo.purchase_invoice,' / outlet_id: ',opo.outlet_id),' / campaign_id: ',ifnull(opo.campaign_id,0),' / case_discount: ',ifnull(opo.case_discount,''),' ',group_concat('product_id: ',ifnull(opoi.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(opoi.qty,0),' / price: ',ifnull(opoi.price,0),' / total_price: ',ifnull(opoi.total_price,0),' / campaign_id: ',ifnull(opoi.campaign_id,0),' / case_discount: ',ifnull(opoi.case_discount,''))) as activity
+											              from outlet_purchase_order opo
+											               left join outlet_purchase_order_item opoi on opoi.po_id=opo.id
+											               left join product p on opoi.product_id=p.id
+											              where opo.id = '$id'";
+
+												        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+												        $activity = $rs_activity->activity;
+
+												        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+												                     ('".$user_id."', '".$id."', 'outlet_purchase_order', '".$purchase_date."', '".$activity."')";
+												                     $this->m_model->execSQL($queryLog2);
+												       //=======================INSERT LOG=================================//
+
 									          	    	    $status = true;
 										            		$message ='Success Input Data';
 										            		$data[] = [
@@ -700,7 +715,7 @@ class Purchase extends REST_Controller
                     // $message = [$field_data['detail']];            
 
 		            if ($is_valid == true) {
-	            	        $rs = $this->cekStockFirst_post($field_data,$warehouse_id);
+	            	        $rs = $this->cekStockFirst_post($field_data,$warehouse_id,$payment_method_id);
 					        $rsCekStock = json_decode($rs);
 							            
 							if ($rsCekStock->status == false){					          
@@ -922,9 +937,24 @@ class Purchase extends REST_Controller
 
 													        //kirim pesan email ke gudang wilayah//    
 							                                // disabled dulu mempengaruhi lemot 03-08-2025 //
-							                                  $st = $this->sendmail_po($id);
+							                                 // $st = $this->sendmail_po($id);
 							                                //kirim pesan email ke gudang wilayah//
-								                                   	
+								                          
+								                           //=======================INSERT LOG=================================// 
+														    $queryLog1 = "SELECT concat(concat('PO Edit => | purchase_date: ',opo.purchase_date,' / purchase_invoice: ',opo.purchase_invoice,' / outlet_id: ',opo.outlet_id),' / campaign_id: ',ifnull(opo.campaign_id,0),' / case_discount: ',ifnull(opo.case_discount,''),' ',group_concat('product_id: ',ifnull(opoi.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(opoi.qty,0),' / price: ',ifnull(opoi.price,0),' / total_price: ',ifnull(opoi.total_price,0),' / campaign_id: ',ifnull(opoi.campaign_id,0),' / case_discount: ',ifnull(opoi.case_discount,''))) as activity
+												              from outlet_purchase_order opo
+												               left join outlet_purchase_order_item opoi on opoi.po_id=opo.id
+												               left join product p on opoi.product_id=p.id
+												              where opo.id = '$id'";
+
+													        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+													        $activity = $rs_activity->activity;
+
+													        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+													                     ('".$user_id."', '".$id."', 'outlet_purchase_order', '".$purchase_date_edit."', '".$activity."')";
+													                     $this->m_model->execSQL($queryLog2);
+													       //=======================INSERT LOG=================================//
+
 													        $status = true;
 										            		$message ='Success Update Data'; 
 										            		$data[] = [
@@ -1126,6 +1156,21 @@ class Purchase extends REST_Controller
 							          } 
 							        //==========================update stok=========================================//
 
+
+									//=======================INSERT LOG=================================// 
+								    $queryLog1 = "SELECT concat(concat('PO TERIMA BARANG => | purchase_date: ',opo.purchase_date,' / purchase_invoice: ',opo.purchase_invoice,' / outlet_id: ',opo.outlet_id),' / campaign_id: ',ifnull(opo.campaign_id,0),' / case_discount: ',ifnull(opo.case_discount,''),' ',group_concat('product_id: ',ifnull(opoi.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(opoi.qty,0),' / price: ',ifnull(opoi.price,0),' / total_price: ',ifnull(opoi.total_price,0),' / campaign_id: ',ifnull(opoi.campaign_id,0),' / case_discount: ',ifnull(opoi.case_discount,''))) as activity
+						              from outlet_purchase_order opo
+						               left join outlet_purchase_order_item opoi on opoi.po_id=opo.id
+						               left join product p on opoi.product_id=p.id
+						              where opo.id = '$po_id'";
+
+							        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+							        $activity = $rs_activity->activity;
+
+							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+							                     ('".$user_id."', '".$po_id."', 'outlet_purchase_order', '".$po_received_date."', '".$activity."')";
+							                     $this->m_model->execSQL($queryLog2);
+							       //=======================INSERT LOG=================================//
 
 			          	    	    $status  = true;
 				            		$field	 = '';

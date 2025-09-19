@@ -171,7 +171,7 @@ class Transaction extends REST_Controller
 					}
                  
 					if ($length_unix == 16) {
-						if ($ver_app >= 141) {
+						if ($ver_app >= 142) {
 						   if ($calc_stock == false){
                             $is_valid = true;
 						   }else if ($calc_stock == true){	
@@ -565,6 +565,21 @@ class Transaction extends REST_Controller
 												                       WHERE id='".$id."'";   
 												            $this->m_model->execSQL($query4);
 
+
+													       //=======================INSERT LOG=================================// 
+														    $queryLog1 = "SELECT concat(concat('SO Add => | transaction_date: ',tto.transaction_date,' / invoice_num: ',tto.invoice_num,' / outlet_id: ',tto.outlet_id),' / campaign_id: ',ifnull(tto.campaign_id,0),' / case_discount: ',ifnull(tto.case_discount,''),' ',group_concat('product_id: ',ifnull(tti.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(tti.quantity,0),' / price: ',ifnull(tti.price,0),' / total_price: ',ifnull(tti.total_price,0),' / campaign_id: ',ifnull(tti.campaign_id,0),' / case_discount: ',ifnull(tti.case_discount,''))) as activity
+												              from tenant_transaction_order tto
+												               left join tenant_transaction_item tti on tto.id=tti.id
+												               left join product p on tti.product_id=p.id
+												              where tto.id = '$id'";
+
+													        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+													        $activity = $rs_activity->activity;
+
+													        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+													                     ('".$user_id."', '".$id."', 'tenant_transaction_order', '".$transaction_date."', '".$activity."')";
+													                     $this->m_model->execSQL($queryLog2);
+													       //=======================INSERT LOG=================================//
 
 									        			    $status = true;
 										            		$message ='Success Input Data';
@@ -1038,6 +1053,24 @@ class Transaction extends REST_Controller
 										                       WHERE id='".$id."'";   
 										            $this->m_model->execSQL($query3);
 
+													
+													$timestamp    = date('Y-m-d H:i:s');
+
+													//=======================INSERT LOG=================================// 
+												    $queryLog1 = "SELECT concat(concat('SO Edit => | transaction_date: ',tto.transaction_date,' / invoice_num: ',tto.invoice_num,' / outlet_id: ',tto.outlet_id),' / campaign_id: ',ifnull(tto.campaign_id,0),' / case_discount: ',ifnull(tto.case_discount,''),' ',group_concat('product_id: ',ifnull(tti.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(tti.quantity,0),' / price: ',ifnull(tti.price,0),' / total_price: ',ifnull(tti.total_price,0),' / campaign_id: ',ifnull(tti.campaign_id,0),' / case_discount: ',ifnull(tti.case_discount,''))) as activity
+										              from tenant_transaction_order tto
+										               left join tenant_transaction_item tti on tto.id=tti.id
+										               left join product p on tti.product_id=p.id
+										              where tto.id = '$id'";
+
+											        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+											        $activity = $rs_activity->activity;
+
+											        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+											                     ('".$user_id."', '".$id."', 'tenant_transaction_order', '".$timestamp."', '".$activity."')";
+											                     $this->m_model->execSQL($queryLog2);
+											       //=======================INSERT LOG=================================//
+
 							        			    $status = true;
 											        $message ='Success Update Data';
 					            		}
@@ -1190,6 +1223,25 @@ class Transaction extends REST_Controller
 										                       refound_date='".$refound_date."' 
 										                       WHERE id='".$id."'";   
 										            $this->m_model->execSQL($query2);
+
+
+													
+													$timestamp    = date('Y-m-d H:i:s');
+
+													//=======================INSERT LOG=================================// 
+												    $queryLog1 = "SELECT concat(concat('SO refund => | transaction_date: ',tto.transaction_date,' / invoice_num: ',tto.invoice_num,' / outlet_id: ',tto.outlet_id),' / campaign_id: ',ifnull(tto.campaign_id,0),' / case_discount: ',ifnull(tto.case_discount,''),' ',group_concat('product_id: ',ifnull(tti.product_id,0),' / product_name: ',ifnull(p.name,0),' / qty: ',ifnull(tti.quantity,0),' / price: ',ifnull(tti.price,0),' / total_price: ',ifnull(tti.total_price,0),' / campaign_id: ',ifnull(tti.campaign_id,0),' / case_discount: ',ifnull(tti.case_discount,''))) as activity
+										              from tenant_transaction_order tto
+										               left join tenant_transaction_item tti on tto.id=tti.id
+										               left join product p on tti.product_id=p.id
+										              where tto.id = '$id'";
+
+											        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+											        $activity = $rs_activity->activity;
+
+											        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+											                     ('".$user_id."', '".$id."', 'tenant_transaction_order', '".$timestamp."', '".$activity."')";
+											                     $this->m_model->execSQL($queryLog2);
+											       //=======================INSERT LOG=================================//
 
 										            //=======================update is refund========================//
 												}

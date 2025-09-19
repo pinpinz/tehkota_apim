@@ -148,7 +148,9 @@ $route['lookup/item_category']             = 'api_lookup/lookup/item_category'; 
 $route['lookup/driver_category']                    = 'api_lookup/lookup/driver_category';    //_GET ?outlet=  
 
 $route['lookup_item_dashboard/item']                      = 'api_lookup/lookup_item_dashboard/item';    //_GET  ?product_category_id
-$route['lookup_item_dashboard/item_category']             = 'api_lookup/lookup_item_dashboard/item_category';    //_GET  
+$route['lookup_item_dashboard/item_category']             = 'api_lookup/lookup_item_dashboard/item_category';    //_GET
+
+$route['lookup/log']                    = 'api_lookup/lookup/log';    //_GET ?user&start_date=   
 //=================================================================================================//
 
 //===================================PURCHASE ODER===================================================//
@@ -194,6 +196,12 @@ $route['payment_method_mitra/edit']                 = 'api_payment_method_mitra/
 $route['transfer_stock/browse']                  = 'api_lookup/lookup/browse'; //_GET ?case=&outlet=
 $route['transfer_stock/find']                    = 'api_lookup/lookup/find'; //_GET  ?case=&id=
 $route['transfer_stock/add']                     = 'api_transfer_item/transfer_item/add_transfer_out';  //_POST 
+//=================================================================================================//
+
+//===================================ADJUST STOCK================================================//
+$route['adjust_stock_out/browse']                  = 'api_lookup/lookup/browse'; //_GET ?case=&outlet=
+$route['adjust_stock_out/find']                    = 'api_lookup/lookup/find'; //_GET  ?case=&id=
+$route['adjust_stock_out/add']                     = 'api_adjust_stock/adjust_stock_out/add_adjust_stock_out';  //_POST 
 //=================================================================================================//
 
 // /* === Mitra  === */

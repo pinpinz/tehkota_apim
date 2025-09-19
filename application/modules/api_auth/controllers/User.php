@@ -76,7 +76,7 @@ class User extends REST_Controller
 						'body'			=> 'v_email_login',
 						'device_id'		=>  $device_id,
 					];
-					$email_sended = Modules::run('helper/Send_mail/send_mail', $data);
+					// $email_sended = Modules::run('helper/Send_mail/send_mail', $data);
 					// $email_sended = true;
 
 					//if ($email_sended) {
@@ -95,6 +95,30 @@ class User extends REST_Controller
 	                    $rs_token = $this->mu->get_user_token($is_login['data_user']['id_user']);
 	                    //=======================tambahan cek token by heri============================//
 
+						$query2x = "SELECT id,id_user FROM user_login
+                                    WHERE id = (SELECT MAX(id) as id FROM user_login)";
+
+		        		$rs2x = $this->m_model->execSQL($query2x)->row();
+		        		$id = $rs2x->id;
+		        		$id_user = $rs2x->id_user;
+		        		$timestamp = date('Y-m-d H:i:s');
+
+						//=======================INSERT LOG=================================// 
+				        $queryLog1 = "SELECT CONCAT('LOGIN => | id_user: ',ifnull(ul.id_user,''),' / is_login: ',ifnull(ul.is_login,''),
+				                     ' / device_id: ',ifnull(ul.device_id,''),
+				                     ' / device: ',ifnull(ul.device,''),
+				                     ' / device_name: ',ifnull(ul.device_name,''),' / timestamp: ',ifnull(ul.timestamp,'')) 
+				                      as activity 
+				                       from user_login ul
+				                       where ul.id = '$id'";
+				        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+				        $activity = $rs_activity->activity;
+
+				        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+				                     ('".$id_user."', '".$id."', 'user_login', '".$timestamp."', '".$activity."')";
+				                     $this->m_model->execSQL($queryLog2);
+				       //=======================INSERT LOG=================================//
+
 						$result = [
 							'access_token'	=> /*$jwt_token,*/ $rs_token->token, //=======================tambahan cek token by heri============================//
 							'status'		=> true,
@@ -111,6 +135,7 @@ class User extends REST_Controller
 							'message'		=> 'Login Berhasil'
 						];
 						$this->response($result, REST_Controller::HTTP_OK);
+
 					//}
 				} else {
 					if ($is_login['data_user']['count_user_login'] > $this->limitLoginCashier && $is_login['data_user']['role'] == 'cashier') {
@@ -229,6 +254,22 @@ class User extends REST_Controller
 
             $bearer_token = $this->input->get_request_header('Authorization');
      		$token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
+
+    		$timestamp = date('Y-m-d H:i:s');
+            
+            $query2x = "SELECT id,id_user FROM user_login
+                                    WHERE token = '$token'";
+
+    		$rs2x = $this->m_model->execSQL($query2x)->row();
+    		$id = $rs2x->id;
+    		$id_user = $rs2x->id_user;
+
+			//=======================INSERT LOG=================================// 
+	        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+	                     ('".$id_user."', '', 'user_login', '".$timestamp."', 'Logout')";
+	                     $this->m_model->execSQL($queryLog2);
+	       //=======================INSERT LOG=================================//
+           
             $rs = $this->mu->destroy_token($user_id,$token);
 
             $data = [

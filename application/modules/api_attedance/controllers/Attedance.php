@@ -118,6 +118,28 @@ class Attedance extends REST_Controller
 									                     ('".$user_id."', '".$cash_register_id."', '".$arrival_date."', '".$arrival_latitude."', '".$arrival_longitude."')";   
 									            $this->m_model->execSQL($query2);
 									        
+										        $query2x = "SELECT id FROM attedance
+						                                    WHERE id = (SELECT MAX(id) as id FROM attedance)";
+
+								        		$rs2x = $this->m_model->execSQL($query2x)->row();
+								        		$id = $rs2x->id;
+								        	
+												//=======================INSERT LOG=================================// 
+										        $queryLog1 = "SELECT CONCAT('ABSEN MASUK => | user_id: ',ifnull(user_id,''),' / cash_register_id: ',ifnull(cash_register_id,''),
+										                     ' / arrival_date: ',ifnull(arrival_date,''),
+										                     ' / arrival_latitude: ',ifnull(arrival_latitude,''),
+										                     ' / arrival_longitude: ',ifnull(arrival_longitude,'')) 
+										                      as activity 
+										                       from attedance
+										                       where id = '$id'";
+										        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+										        $activity = $rs_activity->activity;
+
+										        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+										                     ('".$user_id."', '".$id."', 'attedance', '".$arrival_date."', '".$activity."')";
+										                     $this->m_model->execSQL($queryLog2);
+										       //=======================INSERT LOG=================================//
+
 						          	    	    $status  = true;
 							            		$field	 = '';
 							            		$message ='Success Input Data';
@@ -134,6 +156,28 @@ class Attedance extends REST_Controller
 						                     (user_id, cash_register_id, arrival_date, arrival_latitude, arrival_longitude) VALUES
 						                     ('".$user_id."', '".$cash_register_id."', '".$arrival_date."', '".$arrival_latitude."', '".$arrival_longitude."')";   
 						            $this->m_model->execSQL($query2);
+
+			            			$query2x = "SELECT id FROM attedance
+			                                    WHERE id = (SELECT MAX(id) as id FROM attedance)";
+
+					        		$rs2x = $this->m_model->execSQL($query2x)->row();
+					        		$id = $rs2x->id;
+					        	
+									//=======================INSERT LOG=================================// 
+							        $queryLog1 = "SELECT CONCAT('ABSEN MASUK => | user_id: ',ifnull(user_id,''),' / cash_register_id: ',ifnull(cash_register_id,''),
+							                     ' / arrival_date: ',ifnull(arrival_date,''),
+							                     ' / arrival_latitude: ',ifnull(arrival_latitude,''),
+							                     ' / arrival_longitude: ',ifnull(arrival_longitude,'')) 
+							                      as activity 
+							                       from attedance
+							                       where id = '$id'";
+							        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+							        $activity = $rs_activity->activity;
+
+							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+							                     ('".$user_id."', '".$id."', 'attedance', '".$arrival_date."', '".$activity."')";
+							                     $this->m_model->execSQL($queryLog2);
+							       //=======================INSERT LOG=================================//
 						        
 			          	    	    $status  = true;
 				            		$field	 = '';
@@ -301,8 +345,23 @@ class Attedance extends REST_Controller
 													        $query4 = "UPDATE attedance SET user_id='".$user_id."', cash_register_id='".$cash_register_id."', departure_date='".$departure_date."',
 			 						                                   departure_latitude='".$departure_latitude."', departure_longitude='".$departure_longitude."' 
 									                                   WHERE id='".$attedance_id."'";   
-									            
 												            $this->m_model->execSQL($query4);
+											        	
+															//=======================INSERT LOG=================================// 
+													        $queryLog1 = "SELECT CONCAT('ABSEN KELUAR => | user_id: ',ifnull(user_id,''),' / cash_register_id: ',ifnull(cash_register_id,''),
+													                     ' / arrival_date: ',ifnull(arrival_date,''),
+													                     ' / arrival_latitude: ',ifnull(arrival_latitude,''),
+													                     ' / arrival_longitude: ',ifnull(arrival_longitude,'')) 
+													                      as activity 
+													                       from attedance
+													                       where id = '$attedance_id'";
+													        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+													        $activity = $rs_activity->activity;
+
+													        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+													                     ('".$user_id."', '".$attedance_id."', 'attedance', '".$departure_date."', '".$activity."')";
+													                     $this->m_model->execSQL($queryLog2);
+													       //=======================INSERT LOG=================================//
 												        
 									          	    	    $status  = true;
 										            		$field	 = '';
@@ -319,8 +378,23 @@ class Attedance extends REST_Controller
 			 						            $query4 = "UPDATE attedance SET user_id='".$user_id."', cash_register_id='".$cash_register_id."', departure_date='".$departure_date."',
 			 						                       departure_latitude='".$departure_latitude."', departure_longitude='".$departure_longitude."' 
 									                       WHERE id='".$attedance_id."'";   
-									            
 									            $this->m_model->execSQL($query4);
+
+									            //=======================INSERT LOG=================================// 
+										        $queryLog1 = "SELECT CONCAT('ABSEN KELUAR => | user_id: ',ifnull(user_id,''),' / cash_register_id: ',ifnull(cash_register_id,''),
+										                     ' / arrival_date: ',ifnull(arrival_date,''),
+										                     ' / arrival_latitude: ',ifnull(arrival_latitude,''),
+										                     ' / arrival_longitude: ',ifnull(arrival_longitude,'')) 
+										                      as activity 
+										                       from attedance
+										                       where id = '$attedance_id'";
+										        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+										        $activity = $rs_activity->activity;
+
+										        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+										                     ('".$user_id."', '".$attedance_id."', 'attedance', '".$departure_date."', '".$activity."')";
+										                     $this->m_model->execSQL($queryLog2);
+										       //=======================INSERT LOG=================================//
 									        
 						          	    	    $status  = true;
 							            		$field	 = '';

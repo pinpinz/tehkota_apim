@@ -93,6 +93,23 @@ class Cash_reg extends REST_Controller
 							                   WHERE id = (SELECT MAX(id) as id FROM cash_reg)";   
 							        $rs3 = $this->m_model->execSQL($query3)->row();
 						        
+
+						            //=======================INSERT LOG=================================// 
+							        $queryLog1 = "SELECT CONCAT('BUKA KASIR => | outlet_id: ',ifnull(outlet_id,''),' / open_by: ',ifnull(open_by,''),
+							                     ' / start_date: ',ifnull(start_date,''),
+							                     ' / end_date: ',ifnull(end_date,''),
+							                     ' / closing_note: ',ifnull(closing_note,'')) 
+							                      as activity 
+							                       from cash_reg
+							                       where id = '$rs3->id'";
+							        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+							        $activity = $rs_activity->activity;
+
+							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+							                     ('".$open_by."', '".$rs3->id."', 'cash_reg', '".$start_date."', '".$activity."')";
+							                     $this->m_model->execSQL($queryLog2);
+							        //=======================INSERT LOG=================================//
+
 			          	    	    $status  = true;
 				            		$field	 = '';
 				            		$message ='Success Input Data';
@@ -178,6 +195,21 @@ class Cash_reg extends REST_Controller
 							                   WHERE id = '".$rs1->id."'";   
 							        $rs3 = $this->m_model->execSQL($query3)->row();
 
+						            //=======================INSERT LOG=================================// 
+							        $queryLog1 = "SELECT CONCAT('TUTUP KASIR => | outlet_id: ',ifnull(outlet_id,''),' / open_by: ',ifnull(open_by,''),
+							                     ' / start_date: ',ifnull(start_date,''),
+							                     ' / end_date: ',ifnull(end_date,''),
+							                     ' / closing_note: ',ifnull(closing_note,'')) 
+							                      as activity 
+							                       from cash_reg
+							                       where id = '$rs1->id'";
+							        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+							        $activity = $rs_activity->activity;
+
+							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+							                     ('".$close_by."', '".$rs1->id."', 'cash_reg', '".$end_date."', '".$activity."')";
+							                     $this->m_model->execSQL($queryLog2);
+							        //=======================INSERT LOG=================================//
 						        
 			          	    	    $status  = true;
 				            		$field	 = '';
