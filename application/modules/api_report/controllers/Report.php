@@ -2241,10 +2241,10 @@ class Report extends REST_Controller
                                 from 
                                    tenant_transaction_item tti
                                    join product p on tti.product_id=p.id
-                                   join tenant_transaction_order tto on tti.id=tto.id
-                                   join payment_method_mitra pmm on tto.payment_method = pmm.id
+                                   left join tenant_transaction_order tto on tti.id=tto.id
+                                   left join payment_method_mitra pmm on tto.payment_method = pmm.id
                                    join cash_reg cr on tto.cash_register_id=cr.id
-                                   JOIN outlet o on cr.outlet_id=o.id
+                                   JOIN outlet o on tto.outlet_id=o.id
                                 where 
                                    /*SUDAH ADA FILTER VOID TRANSAKSI*/
                                    STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
@@ -2261,10 +2261,10 @@ class Report extends REST_Controller
                                 from 
                                    tenant_transaction_item tti
                                    join product p on tti.product_id=p.id
-                                   join tenant_transaction_order tto on tti.id=tto.id
-                                   join payment_method_mitra pmm on tto.payment_method = pmm.id
+                                   left join tenant_transaction_order tto on tti.id=tto.id
+                                   left join payment_method_mitra pmm on tto.payment_method = pmm.id
                                    join cash_reg cr on tto.cash_register_id=cr.id
-                                   JOIN outlet o on cr.outlet_id=o.id
+                                   JOIN outlet o on tto.outlet_id=o.id
                                 where 
                                    /*SUDAH ADA FILTER VOID TRANSAKSI*/
                                    STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
@@ -2433,14 +2433,14 @@ class Report extends REST_Controller
                             /*-- Item SO/JUAL (-) */   
                             /*-- Outlet Tenant (-) */ 
                             select 
-                              1 as OrderID, tto.transaction_date, concat(tto.invoice_num, ' (Tanggal SO ', DATE_FORMAT(tto.transaction_date, '%d/%m/%Y'),', ', pmm.payment_method, ', outlet_id ', cr.outlet_id, ')') as Number, p.name as product_name, '$outlet' as outlet_id, 'cup' as Unit, 0 as Debit, tti.quantity as Credit, 0 as Balance
+                              1 as OrderID, tto.transaction_date, concat(tto.invoice_num, ' (Tanggal SO ', DATE_FORMAT(tto.transaction_date, '%d/%m/%Y'),', ', pmm.payment_method, ', outlet_id ', tto.outlet_id, ')') as Number, p.name as product_name, '$outlet' as outlet_id, 'cup' as Unit, 0 as Debit, tti.quantity as Credit, 0 as Balance
                             from  
                                tenant_transaction_item tti
                                join product p on tti.product_id=p.id
-                               join tenant_transaction_order tto on tti.id=tto.id
-                               join payment_method_mitra pmm on tto.payment_method = pmm.id
+                               left join tenant_transaction_order tto on tti.id=tto.id
+                               left join payment_method_mitra pmm on tto.payment_method = pmm.id
                                join cash_reg cr on tto.cash_register_id=cr.id
-                               JOIN outlet o on cr.outlet_id=o.id
+                               JOIN outlet o on tto.outlet_id=o.id
                             where 
                                /*SUDAH ADA FILTER VOID TRANSAKSI*/
                                STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
@@ -2453,14 +2453,14 @@ class Report extends REST_Controller
                             /*-- Item SO/JUAL (+) Batal */   
                             /*-- Outlet Tenant (+) Batal  */ 
                             select 
-                              1 as OrderID, tto.refound_date, concat(tto.invoice_num, ' (Tanggal SO ', DATE_FORMAT(tto.transaction_date, '%d/%m/%Y'),', ', pmm.payment_method, ', outlet_id ', cr.outlet_id, ', Refund / Batal )') as Number, p.name as product_name, '$outlet' as outlet_id, 'cup' as Unit, tti.quantity as Debit, 0 Credit, 0 as Balance
+                              1 as OrderID, tto.refound_date, concat(tto.invoice_num, ' (Tanggal SO ', DATE_FORMAT(tto.transaction_date, '%d/%m/%Y'),', ', pmm.payment_method, ', outlet_id ', tto.outlet_id, ', Refund / Batal )') as Number, p.name as product_name, '$outlet' as outlet_id, 'cup' as Unit, tti.quantity as Debit, 0 Credit, 0 as Balance
                             from  
                                tenant_transaction_item tti
                                join product p on tti.product_id=p.id
-                               join tenant_transaction_order tto on tti.id=tto.id
-                               join payment_method_mitra pmm on tto.payment_method = pmm.id
+                               left join tenant_transaction_order tto on tti.id=tto.id
+                               left join payment_method_mitra pmm on tto.payment_method = pmm.id
                                join cash_reg cr on tto.cash_register_id=cr.id
-                               JOIN outlet o on cr.outlet_id=o.id
+                               JOIN outlet o on tto.outlet_id=o.id
                             where 
                                /*SUDAH ADA FILTER VOID TRANSAKSI*/
                                STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
@@ -2613,9 +2613,9 @@ class Report extends REST_Controller
                                     from
                                       tenant_transaction_item tti
                                        join product p on tti.product_id=p.id
-                                       join tenant_transaction_order tto on tti.id=tto.id
-                                       join cash_reg cr on tto.cash_register_id=cr.id
-                                       JOIN outlet o on cr.outlet_id=o.id
+                                       left join tenant_transaction_order tto on tti.id=tto.id
+                                       left join cash_reg cr on tto.cash_register_id=cr.id
+                                       JOIN outlet o on tto.outlet_id=o.id
                                      where 
                                        STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
                                        /*SUDAH ADA FILTER VOID TRANSAKSI*/
@@ -2744,9 +2744,9 @@ class Report extends REST_Controller
                                     from
                                       tenant_transaction_item tti
                                        join product p on tti.product_id=p.id
-                                       join tenant_transaction_order tto on tti.id=tto.id
-                                       join cash_reg cr on tto.cash_register_id=cr.id
-                                       JOIN outlet o on cr.outlet_id=o.id
+                                       left join tenant_transaction_order tto on tti.id=tto.id
+                                       left join cash_reg cr on tto.cash_register_id=cr.id
+                                       JOIN outlet o on tto.outlet_id=o.id
                                      where 
                                        STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
                                        /*SUDAH ADA FILTER VOID TRANSAKSI*/
