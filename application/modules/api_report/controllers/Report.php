@@ -1018,7 +1018,7 @@ class Report extends REST_Controller
         $difference  = date_diff(date_create($firstDate), date_create($lastDate));
         
         $status = false;
-        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '') {
+        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '' && (strpos($outlet,",") == false)) {
            $status = true;
         }else{
            $status = false;
