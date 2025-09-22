@@ -4,8 +4,9 @@ class M_model extends CI_Model {
 		$this->load->database();		
 	}
 	
-	function execSQL($query) {
-		return $this->db->query($query);
-	}
+	function execSQL($query, $bindings = [])
+    {
+        return $this->db->query($query, $bindings);
+    }
 	
 }

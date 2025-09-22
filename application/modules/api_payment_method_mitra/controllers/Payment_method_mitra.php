@@ -22,15 +22,7 @@ class Payment_method_mitra extends REST_Controller
 			  ];
 			  $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
          }else if ($decodedToken['status'] == true){
-
-     		  $bearer_token = $this->input->get_request_header('Authorization');
-     		  $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-     		  $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+     		  if (empty(checkToken())) {
             	$data = [
 				    "status" => false,
 				    "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -70,8 +62,8 @@ class Payment_method_mitra extends REST_Controller
 	 				    	$query1 = "SELECT o.*
 								        from outlet o
 										join mitra m on o.id_mitra=m.id
-								       where o.id = '".$id_outlet."' and m.id_user = '".$id_user."'"; 
-		                 	$rs1 = $this->m_model->execSQL($query1)->row();
+								       where o.id = ? and m.id_user = ?"; 
+		                 	$rs1 = $this->m_model->execSQL($query1, [$id_outlet, $id_user])->row();
 
 			                if (empty($rs1)){
 			                 		$status  = false;
@@ -82,8 +74,8 @@ class Payment_method_mitra extends REST_Controller
                                   
                                   $query1x = "SELECT * 
 								        	  from payment_method_mitra
-								              where payment_method = '".$payment_method."' and account_number = '".$account_number."' and id_outlet = '".$id_outlet."'"; 
-				                  $rs1x = $this->m_model->execSQL($query1x)->row();
+								              where payment_method = ? and account_number = ? and id_outlet = ?"; 
+				                  $rs1x = $this->m_model->execSQL($query1x, [$payment_method, $account_number, $id_outlet])->row();
 
 					                if (!empty($rs1x)){
 					                 		$status  = false;
@@ -94,8 +86,8 @@ class Payment_method_mitra extends REST_Controller
 
 									            $query2 = "INSERT INTO payment_method_mitra (payment_method, payment_name, account_number, id_outlet, is_active) 
 														   VALUES
-									                      ('".$payment_method."', '".$payment_name."', '".$account_number."', '".$id_outlet."', '".$is_active."')";   
-									            $this->m_model->execSQL($query2);
+									                      (?, ?, ?, ?, ?)";   
+									            $this->m_model->execSQL($query2, [$payment_method, $payment_name, $account_number, $id_outlet, $is_active]);
 									            
 									            $query3 = "SELECT * FROM payment_method_mitra
 										                   WHERE id = (SELECT MAX(id) as id FROM payment_method_mitra)";   
@@ -107,14 +99,14 @@ class Payment_method_mitra extends REST_Controller
 											    $queryLog1 = "SELECT concat('payment_method_mitra Add => | payment_method: ',payment_method,' / payment_name: ',payment_name,
 											                 ' / id_outlet: ',id_outlet) as activity
 												              from payment_method_mitra
-												              where id = '$rs3->id'";
+												              where id = ?";
 
-										        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+										        $rs_activity = $this->m_model->execSQL($queryLog1, [$rs3->id])->row();
 										        $activity = $rs_activity->activity;
 
 										        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-										                     ('".$id_user."', '".$rs3->id."', 'payment_method_mitra', '".$timestamp."', '".$activity."')";
-										                     $this->m_model->execSQL($queryLog2);
+										                     (?, ?, ?, ?, ?)";
+										                     $this->m_model->execSQL($queryLog2, [$id_user, $rs3->id, 'payment_method_mitra', $timestamp, $activity]);
 										       //=======================INSERT LOG=================================//
 
 						          	    	    $status  = true;

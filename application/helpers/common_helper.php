@@ -10,21 +10,21 @@ if (!function_exists('projectname')) {
 if (!function_exists('root_image')) {
     function root_image()
     {
-        return 'https://internal.tehkota.co.id/';
+        return 'https://batch2internal.tehkota.co.id/';
     }
 }
 
 if (!function_exists('start_time_po')) {
     function start_time_po()
     {
-        return '07:00';
+        return '00:00';
     }
 }
 
 if (!function_exists('end_time_po')) {
     function end_time_po()
     {
-        return '15:00';
+        return '23:59';
     }
 }
 
@@ -88,4 +88,93 @@ if ( ! function_exists('ubahformatTgl')) {
    return $satukan;
  }
 }
+
+
+/**
+ * Escape string dengan aman (otomatis pakai CI escape)
+ * Contoh: safeStr("O'Reilly") → "'O\'Reilly'"
+ */
+if (!function_exists('safeStr')) {
+    function safeStr($str) {
+        $CI =& get_instance();
+        return $CI->db->escape($str); 
+    }
+}
+
+/**
+ * Escape angka (otomatis jadi integer)
+ * Contoh: safeInt("12abc") → 12
+ */
+if (!function_exists('safeInt')) {
+    function safeInt($num) {
+        return (int) $num; 
+    }
+}
+
+/**
+ * Escape float/desimal
+ * Contoh: safeFloat("99,99") → 99.99
+ */
+if (!function_exists('safeFloat')) {
+    function safeFloat($num) {
+        return (float) $num;
+    }
+}
+
+//=========================================================================================================//
+/**
+ * Ambil dan escape Bearer Token dari request header
+ */
+if (!function_exists('getBearerToken')) {
+    function getBearerToken() {
+        $CI =& get_instance();
+
+        $bearer = $CI->input->get_request_header('Authorization');
+        if (!$bearer) {
+            return null;
+        }
+
+        // ambil string setelah "Bearer "
+        $token = substr($bearer, (strpos($bearer, ' ', 0) + 1), strlen($bearer));
+        return safeStr($token); // gunakan fungsi escape string dari helper
+    }
+}
+
+/**
+ * Validasi token langsung ke database
+ * Return: row object jika valid, null jika tidak
+ */
+if (!function_exists('checkToken')) {
+    function checkToken() {
+        $CI =& get_instance();
+
+        $token = getBearerToken();
+        if (empty($token)) {
+            return null;
+        }
+
+        // query cek token dengan binding
+        $sql = "SELECT * FROM user_login WHERE token = $token";
+        $rs = $CI->db->query($sql)->row();
+
+        // kill sleep connections (opsional)
+        $sql2 = "CALL sp_kill_all_sleep_connections";
+        $CI->db->query($sql2);
+
+        return $rs;
+    }
+}
+//=========================================================================================================//
+
+if (!function_exists('get_interpolated_query')) {
+    function get_interpolated_query($db, $sql, $bindings = [])
+    {
+        foreach ($bindings as $val) {
+            $val = $db->escape($val); // otomatis kasih quote + escape sesuai driver
+            $sql = preg_replace('/\?/', $val, $sql, 1);
+        }
+        return $sql;
+    }
+}
+
 //==============HERI=========================//

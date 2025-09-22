@@ -14,34 +14,35 @@ class Url_testing extends REST_Controller
     $this->load->model('m_model');
     $this->load->library('Authorization_Token');
        
-         // $decodedToken =  $this->authorization_token->validateToken();
-         // if ($decodedToken['status'] != true){
-         //    $data = [
-         //        "status" => false,
-         //        "message" => $decodedToken,
-         //    ];
-         //    $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
-         // }else if ($decodedToken['status'] == true){
-
-         //      $bearer_token = $this->input->get_request_header('Authorization');
-         //      $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-         //      $query = "SELECT * FROM user_login WHERE token='$token'";
-         //      $rs =  $this->m_model->execSQL($query)->row();
-
-         //      $query2 = "call sp_kill_all_sleep_connections";
-         //      $rs2 =  $this->m_model->execSQL($query2);
-         //    if (empty($rs)) {
-         //        $data = [
-         //          "status" => false,
-         //          "message" => 'Token Failed Your is Logout, Please Login Again...',
-         //        ];
-         //        $this->response($data, REST_Controller::HTTP_UNAUTHORIZED); 
-         //    }
-         // }      
+         $decodedToken =  $this->authorization_token->validateToken();
+         if ($decodedToken['status'] != true){
+            $data = [
+                "status" => false,
+                "message" => $decodedToken,
+            ];
+            $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
+         }else if ($decodedToken['status'] == true){
+              if (empty(checkToken())) {
+                $data = [
+                  "status" => false,
+                  "message" => 'Token Failed Your is Logout, Please Login Again...',
+                ];
+                $this->response($data, REST_Controller::HTTP_UNAUTHORIZED); 
+            }
+         }      
   }
 
  
   function testing_get(){
+
+  	// echo "halo hai selamat siang ini di batch2apim.";
+
+    $id = $this->input->get('id');
+    $sql_request = "select * from product where id=". $id ."";
+    $rs = $this->m_model->execSQL($sql_request)->result_array();
+
+
+    echo json_encode($rs);
         // $outlet  = '13,14';
         // $shipment = '';
         // $user_cashier_id  = '';
@@ -50,264 +51,264 @@ class Url_testing extends REST_Controller
         // $firstDate = '2025-08-10 00:00:00';
         // $lastDate = '2025-08-10 23:59:59';
 
-        // $case  = $this->input->get('case');
-        $outlet  = $this->input->get('outlet');
-        $shipment = $this->input->get('shipment');
-        $user_cashier_id  = $this->input->get('user_cashier_id');
-        $product = $this->input->get('product');
-        $product_category = $this->input->get('product_category');
-        $firstDate = $this->input->get('firstdate').' 00:00:00';
-        $lastDate = $this->input->get('lastdate').' 23:59:59';
+      //   $case  = $this->input->get('case');
+      //   $outlet  = $this->input->get('outlet');
+      //   $shipment = $this->input->get('shipment');
+      //   $user_cashier_id  = $this->input->get('user_cashier_id');
+      //   $product = $this->input->get('product');
+      //   $product_category = $this->input->get('product_category');
+      //   $firstDate = $this->input->get('firstdate').' 00:00:00';
+      //   $lastDate = $this->input->get('lastdate').' 23:59:59';
                                    
-                            $sql1 ="select
-                                      o.id as outlet_id, o.outlet_address, tto.id as so_id, tto.payment_amount_plus_tax, tti.quantity, tti.total_price, 
-                                      tto.discount_amount, tto.tax_amount_online, tto.fee_courier_online,
-                                      tto.shipment, tto.is_refound,
-                                      CASE
-                                        WHEN tto.shipment = 'take_away' THEN 
-                                          ((IFNULL(vpcpa.up_sell_price,0) + p.sell_price) - tti.price) * tti.quantity
-                                        WHEN tto.shipment != 'take_away' THEN 
-                                          ((IFNULL(vpcpa.up_sell_price_online,0) + p.sell_price_online) - tti.price) * tti.quantity
-                                        ELSE 0
-                                      END total_discount_item
+      //                       $sql1 ="select
+      //                                 o.id as outlet_id, o.outlet_address, tto.id as so_id, tto.payment_amount_plus_tax, tti.quantity, tti.total_price, 
+      //                                 tto.discount_amount, tto.tax_amount_online, tto.fee_courier_online,
+      //                                 tto.shipment, tto.is_refound,
+      //                                 CASE
+      //                                   WHEN tto.shipment = 'take_away' THEN 
+      //                                     ((IFNULL(vpcpa.up_sell_price,0) + p.sell_price) - tti.price) * tti.quantity
+      //                                   WHEN tto.shipment != 'take_away' THEN 
+      //                                     ((IFNULL(vpcpa.up_sell_price_online,0) + p.sell_price_online) - tti.price) * tti.quantity
+      //                                   ELSE 0
+      //                                 END total_discount_item
                                         
-                                     FROM tenant_transaction_order tto
-                                       left JOIN tenant_transaction_item tti on tto.id = tti.id 
-                                       join cash_reg cr on tto.cash_register_id=cr.id
-                                       JOIN outlet o on cr.outlet_id=o.id
-                                       join product p on tti.product_id=p.id
-                                       join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                                       join reg_districts rd on o.id_district=rd.id
-                                       left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
+      //                                FROM tenant_transaction_order tto
+      //                                  left JOIN tenant_transaction_item tti on tto.id = tti.id 
+      //                                  join cash_reg cr on tto.cash_register_id=cr.id
+      //                                  JOIN outlet o on cr.outlet_id=o.id
+      //                                  join product p on tti.product_id=p.id
+      //                                  join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
+      //                                  join reg_districts rd on o.id_district=rd.id
+      //                                  left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
                                      
-                                     where 
-                                     (
-                                      ('$firstDate' != '' AND '$lastDate' != '' 
-                                          AND tto.transaction_date >= '$firstDate' 
-                                          AND tto.transaction_date <= '$lastDate'
-                                      )
-                                      OR 
-                                      ('$firstDate' = '' AND '$lastDate' = '' 
-                                          AND tto.transaction_date <= NOW()
-                                      )
-                                     )
-                                   AND  
-                                     o.id in (".$outlet.") AND
-                                     ('$user_cashier_id' IS NULL OR '$user_cashier_id' = '' OR cr.open_by = '$user_cashier_id') 
-                                     AND
-                                     ('$shipment' IS NULL OR '$shipment' = '' OR tto.shipment = '$shipment') "; 
+      //                                where 
+      //                                (
+      //                                 ('$firstDate' != '' AND '$lastDate' != '' 
+      //                                     AND tto.transaction_date >= '$firstDate' 
+      //                                     AND tto.transaction_date <= '$lastDate'
+      //                                 )
+      //                                 OR 
+      //                                 ('$firstDate' = '' AND '$lastDate' = '' 
+      //                                     AND tto.transaction_date <= NOW()
+      //                                 )
+      //                                )
+      //                              AND  
+      //                                o.id in (".$outlet.") AND
+      //                                ('$user_cashier_id' IS NULL OR '$user_cashier_id' = '' OR cr.open_by = '$user_cashier_id') 
+      //                                AND
+      //                                ('$shipment' IS NULL OR '$shipment' = '' OR tto.shipment = '$shipment') "; 
                             
 
-                            $sql2 ="select
-                    o.id AS outlet_id, 
-                    o.outlet_address, 
-                    id.DocType AS doctype,
-                    CASE 
-                        WHEN id.DocType = 'DO' THEN 
-                            SUM(
-                                CASE 
-                                    WHEN p.product_type = 'cup' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_cup) * idd.qty
-                                    WHEN p.product_type = 'bubuk' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_bubuk) * idd.qty
-                                    WHEN p.product_type = 'biang' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_biang) * idd.qty
-                                    WHEN p.product_type = 'makanan' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_makanan) * idd.qty
-                                    WHEN p.product_type = 'etc' THEN ((IFNULL(vpcpa.up_price,0) + p.price)) * idd.qty
-                                END
-                            )
-                        WHEN id.DocType = 'DI' THEN 
-                            SUM(
-                                CASE 
-                                    WHEN p.product_type = 'cup' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_cup) * idd.qty
-                                    WHEN p.product_type = 'bubuk' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_bubuk) * idd.qty
-                                    WHEN p.product_type = 'biang' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_biang) * idd.qty
-                                    WHEN p.product_type = 'makanan' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_makanan) * idd.qty
-                                    WHEN p.product_type = 'etc' THEN ((IFNULL(vpcpa.up_price,0) + p.price)) * idd.qty
-                                END
-                            )
-                    END AS total_loss_all_item
-                FROM 
-                    titemadjustment id
-                    JOIN titemadjustmentdtl idd ON id.ID = idd.DocID
-                    JOIN product p ON idd.ItemID = p.id
-                    JOIN outlet o ON id.WarehouseID = o.id
-                    JOIN reg_districts rd ON o.id_district = rd.id
-                    LEFT JOIN v_product_category_price_area vpcpa 
-                        ON rd.regency_id = vpcpa.id_reg_regencies 
-                        AND (vpcpa.product_category = p.product_category OR vpcpa.product_id = p.id)
-                WHERE 
-                    id.DocType IN ('DI','DO')
-                    AND o.id IN (".$outlet.")
-                    AND id.Void = 0
-                    AND (
-                        ('$firstDate' != '' AND '$lastDate' != '' 
-                            AND id.date >= '$firstDate' 
-                            AND id.date <= '$lastDate'
-                        )
-                        OR 
-                        ('$firstDate' = '' AND '$lastDate' = '' 
-                            AND id.date <= NOW()
-                        )
-                    )
-                GROUP BY 
-                    p.id, o.id, id.ID, id.DocType";      
+      //                       $sql2 ="select
+						// 		    o.id AS outlet_id, 
+						// 		    o.outlet_address, 
+						// 		    id.DocType AS doctype,
+						// 		    CASE 
+						// 		        WHEN id.DocType = 'DO' THEN 
+						// 		            SUM(
+						// 		                CASE 
+						// 		                    WHEN p.product_type = 'cup' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_cup) * idd.qty
+						// 		                    WHEN p.product_type = 'bubuk' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_bubuk) * idd.qty
+						// 		                    WHEN p.product_type = 'biang' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_biang) * idd.qty
+						// 		                    WHEN p.product_type = 'makanan' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_makanan) * idd.qty
+						// 		                    WHEN p.product_type = 'etc' THEN ((IFNULL(vpcpa.up_price,0) + p.price)) * idd.qty
+						// 		                END
+						// 		            )
+						// 		        WHEN id.DocType = 'DI' THEN 
+						// 		            SUM(
+						// 		                CASE 
+						// 		                    WHEN p.product_type = 'cup' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_cup) * idd.qty
+						// 		                    WHEN p.product_type = 'bubuk' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_bubuk) * idd.qty
+						// 		                    WHEN p.product_type = 'biang' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_biang) * idd.qty
+						// 		                    WHEN p.product_type = 'makanan' THEN ((IFNULL(vpcpa.up_price,0) + p.price) / p.qty_conv_makanan) * idd.qty
+						// 		                    WHEN p.product_type = 'etc' THEN ((IFNULL(vpcpa.up_price,0) + p.price)) * idd.qty
+						// 		                END
+						// 		            )
+						// 		    END AS total_loss_all_item
+						// 		FROM 
+						// 		    titemadjustment id
+						// 		    JOIN titemadjustmentdtl idd ON id.ID = idd.DocID
+						// 		    JOIN product p ON idd.ItemID = p.id
+						// 		    JOIN outlet o ON id.WarehouseID = o.id
+						// 		    JOIN reg_districts rd ON o.id_district = rd.id
+						// 		    LEFT JOIN v_product_category_price_area vpcpa 
+						// 		        ON rd.regency_id = vpcpa.id_reg_regencies 
+						// 		        AND (vpcpa.product_category = p.product_category OR vpcpa.product_id = p.id)
+						// 		WHERE 
+						// 		    id.DocType IN ('DI','DO')
+						// 		    AND o.id IN (".$outlet.")
+						// 		    AND id.Void = 0
+						// 		    AND (
+						// 		        ('$firstDate' != '' AND '$lastDate' != '' 
+						// 		            AND id.date >= '$firstDate' 
+						// 		            AND id.date <= '$lastDate'
+						// 		        )
+						// 		        OR 
+						// 		        ('$firstDate' = '' AND '$lastDate' = '' 
+						// 		            AND id.date <= NOW()
+						// 		        )
+						// 		    )
+						// 		GROUP BY 
+						// 		    p.id, o.id, id.ID, id.DocType";      
 
-                            $rows1 = $this->m_model->execSQL($sql1)->result_array();
-                            $rows2 = $this->m_model->execSQL($sql2)->result_array();
+      //                       $rows1 = $this->m_model->execSQL($sql1)->result_array();
+      //                       $rows2 = $this->m_model->execSQL($sql2)->result_array();
 
-                            $grouped = [];
-                            $processed_transactions = [];
-                            $processed_transactions_refund = [];
-                            $processed_transactions_online = [];
-                            $processed_transactions_offline = [];
+      //                       $grouped = [];
+      //                       $processed_transactions = [];
+      //                       $processed_transactions_refund = [];
+      //                       $processed_transactions_online = [];
+      //                       $processed_transactions_offline = [];
 
-                            foreach ($rows1 as $row) {
-                                $id = $row['outlet_id'];
+      //                       foreach ($rows1 as $row) {
+      //                           $id = $row['outlet_id'];
 
-                                if (!isset($grouped[$id])) {
-                                    $grouped[$id] = [
-                                        "voutlet_id"                                     => $row['outlet_id'], 
-                                        "voutlet_address"                                => $row['outlet_address'],
-                                        "vtotal_payment_amount"                          => 0,
-                                        "vtotal_qty"                                     => 0,
-                                        "vtotal_transaction"                             => 0,
-                                        "vtotal_transaction_refund"                      => 0,
-                                        "vtotal_discount"                                => 0,
-                                        "vtotal_payment_amount_include_discount"         => 0,
-                                        "vtotal_payment_amount_online_include_discount"  => 0,
-                                        "vtotal_payment_amount_offline_include_discount" => 0,
-                                        "vfee_online_order"                              => 0,
-                                        "vtotal_discount_item"                           => 0,
-                                        "vtotal_loss_all_item_do"                        => 0,
-                                        "vtotal_loss_all_item_di"                        => 0,                  
-                                    ];
-                                }
+      //                           if (!isset($grouped[$id])) {
+      //                               $grouped[$id] = [
+      //                                   "voutlet_id"                                     => $row['outlet_id'], 
+      //                                   "voutlet_address"                                => $row['outlet_address'],
+      //                                   "vtotal_payment_amount"                          => 0,
+      //                                   "vtotal_qty"                                     => 0,
+      //                                   "vtotal_transaction"                             => 0,
+      //                                   "vtotal_transaction_refund"                      => 0,
+      //                                   "vtotal_discount"                                => 0,
+      //                                   "vtotal_payment_amount_include_discount"         => 0,
+      //                                   "vtotal_payment_amount_online_include_discount"  => 0,
+      //                                   "vtotal_payment_amount_offline_include_discount" => 0,
+      //                                   "vfee_online_order"                              => 0,
+      //                                   "vtotal_discount_item"                           => 0,
+      //                                   "vtotal_loss_all_item_do"                        => 0,
+      //                                   "vtotal_loss_all_item_di"                        => 0,                  
+      //                               ];
+      //                           }
 
-                                  // Hitung qty & price hanya untuk non refund
-                                if ($row['is_refound'] == 0) {  
-                                  $grouped[$id]['vtotal_qty'] += $row['quantity'];
-                                  $grouped[$id]['vtotal_discount_item'] += $row['total_discount_item'];
-                                }
+      //                             // Hitung qty & price hanya untuk non refund
+      //                           if ($row['is_refound'] == 0) {  
+      //                             $grouped[$id]['vtotal_qty'] += $row['quantity'];
+      //                             $grouped[$id]['vtotal_discount_item'] += $row['total_discount_item'];
+      //                           }
 
-                                  // Hitung transaksi distinct non refund
-                                if ($row['is_refound'] == 0) {
-                                  if (!isset($processed_transactions[$id])) {
-                                      $processed_transactions[$id] = [];
-                                  }
-                                  if (!in_array($row['so_id'], $processed_transactions[$id])) {
-                                      $grouped[$id]['vdiscount_amount'] += $row['discount_amount'];
-                                      $grouped[$id]['vtotal_payment_amount_include_discount'] += $row['payment_amount_plus_tax'];
-                                      $grouped[$id]['vtotal_transaction']++;
-                                      $grouped[$id]['vtax_amount_online'] += $row['tax_amount_online'];
-                                      $grouped[$id]['vfee_courier_online'] += $row['fee_courier_online'];
-                                      $processed_transactions[$id][] = $row['so_id'];
-                                  }
-                                }
+      //                             // Hitung transaksi distinct non refund
+      //                           if ($row['is_refound'] == 0) {
+      //                             if (!isset($processed_transactions[$id])) {
+      //                                 $processed_transactions[$id] = [];
+      //                             }
+      //                             if (!in_array($row['so_id'], $processed_transactions[$id])) {
+      //                                 $grouped[$id]['vdiscount_amount'] += $row['discount_amount'];
+      //                                 $grouped[$id]['vtotal_payment_amount_include_discount'] += $row['payment_amount_plus_tax'];
+      //                                 $grouped[$id]['vtotal_transaction']++;
+      //                                 $grouped[$id]['vtax_amount_online'] += $row['tax_amount_online'];
+      //                                 $grouped[$id]['vfee_courier_online'] += $row['fee_courier_online'];
+      //                                 $processed_transactions[$id][] = $row['so_id'];
+      //                             }
+      //                           }
 
-                                 // Hitung transaksi distinct refund
-                                if ($row['is_refound'] == 1) {
-                                  if (!isset($processed_transactions_refund[$id])) {
-                                      $processed_transactions_refund[$id] = [];
-                                  }
-                                  if (!in_array($row['so_id'], $processed_transactions_refund[$id])) {
-                                      $grouped[$id]['vtotal_transaction_refund'] += $row['payment_amount_plus_tax'];
-                                      $processed_transactions_refund[$id][] = $row['so_id'];
-                                  }
-                                } 
+      //                            // Hitung transaksi distinct refund
+      //                           if ($row['is_refound'] == 1) {
+      //                             if (!isset($processed_transactions_refund[$id])) {
+      //                                 $processed_transactions_refund[$id] = [];
+      //                             }
+      //                             if (!in_array($row['so_id'], $processed_transactions_refund[$id])) {
+      //                                 $grouped[$id]['vtotal_transaction_refund'] += $row['payment_amount_plus_tax'];
+      //                                 $processed_transactions_refund[$id][] = $row['so_id'];
+      //                             }
+      //                           } 
                                 
-                                if ($row['is_refound'] == 0) {
-                                  if ($row['shipment'] != 'take_away') {
-                                    if (!isset($processed_transactions_online[$id])) {
-                                        $processed_transactions_online[$id] = [];
-                                    }
-                                    if (!in_array($row['so_id'], $processed_transactions_online[$id])) {
-                                        $grouped[$id]['vtotal_payment_amount_online_include_discount'] += $row['payment_amount_plus_tax'];
-                                        $processed_transactions_online[$id][] = $row['so_id'];
-                                    }
-                                  }  
+      //                           if ($row['is_refound'] == 0) {
+      //                             if ($row['shipment'] != 'take_away') {
+      //                               if (!isset($processed_transactions_online[$id])) {
+      //                                   $processed_transactions_online[$id] = [];
+      //                               }
+      //                               if (!in_array($row['so_id'], $processed_transactions_online[$id])) {
+      //                                   $grouped[$id]['vtotal_payment_amount_online_include_discount'] += $row['payment_amount_plus_tax'];
+      //                                   $processed_transactions_online[$id][] = $row['so_id'];
+      //                               }
+      //                             }  
 
-                                  if ($row['shipment'] == 'take_away') {
-                                    if (!isset($processed_transactions_offline[$id])) {
-                                        $processed_transactions_offline[$id] = [];
-                                    }
-                                    if (!in_array($row['so_id'], $processed_transactions_offline[$id])) {
-                                        $grouped[$id]['vtotal_payment_amount_offline_include_discount'] += $row['payment_amount_plus_tax'];
-                                        $processed_transactions_offline[$id][] = $row['so_id'];
-                                    }
-                                  } 
-                                } 
+      //                             if ($row['shipment'] == 'take_away') {
+      //                               if (!isset($processed_transactions_offline[$id])) {
+      //                                   $processed_transactions_offline[$id] = [];
+      //                               }
+      //                               if (!in_array($row['so_id'], $processed_transactions_offline[$id])) {
+      //                                   $grouped[$id]['vtotal_payment_amount_offline_include_discount'] += $row['payment_amount_plus_tax'];
+      //                                   $processed_transactions_offline[$id][] = $row['so_id'];
+      //                               }
+      //                             } 
+      //                           } 
 
-                            }
+      //                       }
 
-              // Gabungkan data JSON 2 ke $grouped
-              foreach ($rows2 as $row) {
-                  $id = $row['outlet_id'];
+						// 	// Gabungkan data JSON 2 ke $grouped
+						// 	foreach ($rows2 as $row) {
+						// 	    $id = $row['outlet_id'];
 
-                  if (!isset($grouped[$id])) {
-                      $grouped[$id] = [
-                          "voutlet_id"                                     => $row['outlet_id'], 
-                          "voutlet_address"                                => $row['outlet_address'],
-                          "vtotal_payment_amount"                          => 0,
-                          "vtotal_qty"                                     => 0,
-                          "vtotal_transaction"                             => 0,
-                          "vtotal_transaction_refund"                      => 0,
-                          "vtotal_discount"                                => 0,
-                          "vtotal_payment_amount_include_discount"         => 0,
-                          "vtotal_payment_amount_online_include_discount"  => 0,
-                          "vtotal_payment_amount_offline_include_discount" => 0,
-                          "vfee_online_order"                              => 0,
-                          "vtotal_discount_item"                           => 0,
-                          "vtotal_loss_all_item_do"                        => 0,
-                          "vtotal_loss_all_item_di"                        => 0,
-                      ];
-                  }
+						// 	    if (!isset($grouped[$id])) {
+						// 	        $grouped[$id] = [
+						// 	            "voutlet_id"                                     => $row['outlet_id'], 
+						// 	            "voutlet_address"                                => $row['outlet_address'],
+						// 	            "vtotal_payment_amount"                          => 0,
+						// 	            "vtotal_qty"                                     => 0,
+						// 	            "vtotal_transaction"                             => 0,
+						// 	            "vtotal_transaction_refund"                      => 0,
+						// 	            "vtotal_discount"                                => 0,
+						// 	            "vtotal_payment_amount_include_discount"         => 0,
+						// 	            "vtotal_payment_amount_online_include_discount"  => 0,
+						// 	            "vtotal_payment_amount_offline_include_discount" => 0,
+						// 	            "vfee_online_order"                              => 0,
+						// 	            "vtotal_discount_item"                           => 0,
+						// 	            "vtotal_loss_all_item_do"                        => 0,
+						// 	            "vtotal_loss_all_item_di"                        => 0,
+						// 	        ];
+						// 	    }
 
-                                if ($row['doctype'] == 'DO') {
-                    $grouped[$id]['vtotal_loss_all_item_do'] += (float)$row['total_loss_all_item'];
-                  }
+      //                           if ($row['doctype'] == 'DO') {
+						// 	      $grouped[$id]['vtotal_loss_all_item_do'] += (float)$row['total_loss_all_item'];
+						// 	    }
                                 
-                                if ($row['doctype'] == 'DI') {
-                   $grouped[$id]['vtotal_loss_all_item_di'] += (float)$row['total_loss_all_item'];
-                  }
-              }               
+      //                           if ($row['doctype'] == 'DI') {
+						// 	     $grouped[$id]['vtotal_loss_all_item_di'] += (float)$row['total_loss_all_item'];
+						// 	    }
+						// 	} 							
 
-                          foreach ($grouped as $list) {
-                            if (strpos($outlet,",") == true) { 
-                                 $rs1[] = [
-                                    "outlet_id"                                     => $list['voutlet_id'],
-                                    "outlet_address"                                => $list['voutlet_address'],
-                                    "total_payment_amount"   => $list['vtotal_payment_amount_include_discount'] + $list['vdiscount_amount'] + $list['vtotal_discount_item'],
-                                    "total_qty"                                     => $list['vtotal_qty'],
-                                    "total_transaction"                             => $list['vtotal_transaction'],
-                                    "total_transaction_refund"                      => $list['vtotal_transaction_refund'],
-                                    "total_discount"                                => $list['vdiscount_amount'] + $list['vtotal_discount_item'],
-                                    "total_payment_amount_include_discount"         => $list['vtotal_payment_amount_include_discount'],
-                                    "total_payment_amount_online_include_discount"  => $list['vtotal_payment_amount_online_include_discount'],
-                                    "total_payment_amount_offline_include_discount" => $list['vtotal_payment_amount_offline_include_discount'],
-                                    "fee_online_order"                              => $list['vtax_amount_online'] + $list['vfee_courier_online'],
-                                    "total_discount_item"                           => $list['vtotal_discount_item'],
-                                    "total_loss_all_item_do"                        => $list['vtotal_loss_all_item_do'],
-                                    "total_loss_all_item_di"                        => $list['vtotal_loss_all_item_di'],  
-                                  ];
-                            }else{
-                                $rs1 = [
-                                    "outlet_id"                                     => $list['voutlet_id'],
-                                    "outlet_address"                                => $list['voutlet_address'],
-                                    "total_payment_amount"   => $list['vtotal_payment_amount_include_discount'] + $list['vdiscount_amount'] + $list['vtotal_discount_item'],
-                                    "total_qty"                                     => $list['vtotal_qty'],
-                                    "total_transaction"                             => $list['vtotal_transaction'],
-                                    "total_transaction_refund"                      => $list['vtotal_transaction_refund'],
-                                    "total_discount"                                => $list['vdiscount_amount'] + $list['vtotal_discount_item'],
-                                    "total_payment_amount_include_discount"         => $list['vtotal_payment_amount_include_discount'],
-                                    "total_payment_amount_online_include_discount"  => $list['vtotal_payment_amount_online_include_discount'],
-                                    "total_payment_amount_offline_include_discount" => $list['vtotal_payment_amount_offline_include_discount'],
-                                    "fee_online_order"                              => $list['vtax_amount_online'] + $list['vfee_courier_online'],
-                                    "total_discount_item"                           => $list['vtotal_discount_item'],
-                                    "total_loss_all_item_do"                        => $list['vtotal_loss_all_item_do'],
-                                    "total_loss_all_item_di"                        => $list['vtotal_loss_all_item_di'],     
-                                  ];
-                            }        
-                          } 
+      //                     foreach ($grouped as $list) {
+      //                       if (strpos($outlet,",") == true) { 
+      //                            $rs1[] = [
+      //                               "outlet_id"                                     => $list['voutlet_id'],
+      //                               "outlet_address"                                => $list['voutlet_address'],
+      //                               "total_payment_amount"   => $list['vtotal_payment_amount_include_discount'] + $list['vdiscount_amount'] + $list['vtotal_discount_item'],
+      //                               "total_qty"                                     => $list['vtotal_qty'],
+      //                               "total_transaction"                             => $list['vtotal_transaction'],
+      //                               "total_transaction_refund"                      => $list['vtotal_transaction_refund'],
+      //                               "total_discount"                                => $list['vdiscount_amount'] + $list['vtotal_discount_item'],
+      //                               "total_payment_amount_include_discount"         => $list['vtotal_payment_amount_include_discount'],
+      //                               "total_payment_amount_online_include_discount"  => $list['vtotal_payment_amount_online_include_discount'],
+      //                               "total_payment_amount_offline_include_discount" => $list['vtotal_payment_amount_offline_include_discount'],
+      //                               "fee_online_order"                              => $list['vtax_amount_online'] + $list['vfee_courier_online'],
+      //                               "total_discount_item"                           => $list['vtotal_discount_item'],
+      //                               "total_loss_all_item_do"                        => $list['vtotal_loss_all_item_do'],
+      //                               "total_loss_all_item_di"                        => $list['vtotal_loss_all_item_di'],  
+      //                             ];
+      //                       }else{
+      //                           $rs1 = [
+      //                               "outlet_id"                                     => $list['voutlet_id'],
+      //                               "outlet_address"                                => $list['voutlet_address'],
+      //                               "total_payment_amount"   => $list['vtotal_payment_amount_include_discount'] + $list['vdiscount_amount'] + $list['vtotal_discount_item'],
+      //                               "total_qty"                                     => $list['vtotal_qty'],
+      //                               "total_transaction"                             => $list['vtotal_transaction'],
+      //                               "total_transaction_refund"                      => $list['vtotal_transaction_refund'],
+      //                               "total_discount"                                => $list['vdiscount_amount'] + $list['vtotal_discount_item'],
+      //                               "total_payment_amount_include_discount"         => $list['vtotal_payment_amount_include_discount'],
+      //                               "total_payment_amount_online_include_discount"  => $list['vtotal_payment_amount_online_include_discount'],
+      //                               "total_payment_amount_offline_include_discount" => $list['vtotal_payment_amount_offline_include_discount'],
+      //                               "fee_online_order"                              => $list['vtax_amount_online'] + $list['vfee_courier_online'],
+      //                               "total_discount_item"                           => $list['vtotal_discount_item'],
+      //                               "total_loss_all_item_do"                        => $list['vtotal_loss_all_item_do'],
+      //                               "total_loss_all_item_di"                        => $list['vtotal_loss_all_item_di'],     
+      //                             ];
+      //                       }        
+      //                     } 
 
-      echo json_encode($rs1);
+      // echo json_encode($rs1);
   }
 
   // function testing_dua_get(){

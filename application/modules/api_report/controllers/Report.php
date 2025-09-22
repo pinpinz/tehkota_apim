@@ -245,16 +245,18 @@ class Report extends REST_Controller
         $outlet = $this->input->get('outlet');
         $user_cashier_id  = $this->input->get('user_cashier_id');
   
+        $query0  = "SET @cash_register_id = (select id from cash_reg where outlet_id='$outlet' and ifnull(close_by,0) = 0)";
+
         $query  = "select * 
                       from (
                               select 'total_order_pcs' as payment_name, sum(tti.quantity) as total
-                                from tenant_transaction_item tti
-                                join tenant_transaction_order tto on tto.id=tti.id
+                               from tenant_transaction_item tti
+                                left join tenant_transaction_order tto on tto.id=tti.id
                                 join product p on tti.product_id=p.id
                                 join product_category pc on p.product_category=pc.id and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
                               where 
                                 tto.is_refound = 0 and
-                                tto.cash_register_id in (select id from cash_reg where outlet_id='$outlet' and ifnull(close_by,0) = 0)
+                                tto.cash_register_id = @cash_register_id
                                   
                             union all
                                 
@@ -263,7 +265,7 @@ class Report extends REST_Controller
                                 left join payment_method_mitra pmm on tto.payment_method=pmm.id
                               where 
                                 tto.is_refound = 0 and
-                                tto.cash_register_id in (select id from cash_reg where outlet_id='$outlet' and ifnull(close_by,0) = 0)
+                                tto.cash_register_id = @cash_register_id
                               group by pmm.id  
 
                             union all 
@@ -272,8 +274,10 @@ class Report extends REST_Controller
                                 from tenant_transaction_order tto
                               where 
                                 tto.is_refound = 0 and
-                                tto.cash_register_id in (select id from cash_reg where outlet_id='$outlet' and ifnull(close_by,0) = 0)
+                                tto.cash_register_id = @cash_register_id
                   ) as z";                
+                 
+                 $this->m_model->execSQL($query0);
         $data =  $this->m_model->execSQL($query)->result_array();
         
         $rs = new stdClass();
@@ -1018,10 +1022,13 @@ class Report extends REST_Controller
         $difference  = date_diff(date_create($firstDate), date_create($lastDate));
         
         $status = false;
+        $array = false;
         if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '' && (strpos($outlet,",") == false)) {
            $status = true;
+           $array = false;
         }else{
            $status = false;
+           $array = true;
         }
 
     if ($status == true) {     
@@ -1734,6 +1741,12 @@ class Report extends REST_Controller
              'data'     => $rs,
           ]; 
           
+      }else if ($array == true) {
+          $result = [
+             'status'   => false,
+             'message'  => 'Silahkan akses di laporan pendapatan',
+             'data'     => [],
+          ];
       }else{
           $result = [
              'status'   => false,
