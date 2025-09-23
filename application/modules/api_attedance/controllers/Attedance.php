@@ -22,16 +22,7 @@ class Attedance extends REST_Controller
 			  ];
 			  $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
          }else if ($decodedToken['status'] == true){
-
-     		  $bearer_token = $this->input->get_request_header('Authorization');
-     		  $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-     		  $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+            if (empty(checkToken())) {
             	$data = [
 				    "status" => false,
 				    "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -87,11 +78,11 @@ class Attedance extends REST_Controller
 							             join user u on a.user_id=u.id
 							             join cash_reg cr on a.cash_register_id=cr.id
 							             join outlet o on cr.outlet_id=o.id 
-							             where a.user_id ='".$user_id."' AND
-						                   a.cash_register_id = '".$cash_register_id."' AND
-						                   STR_TO_DATE(a.arrival_date, '%Y-%m-%d') = STR_TO_DATE('".$arrival_date."', '%Y-%m-%d')";
+							             where a.user_id =? AND
+						                   a.cash_register_id = ? AND
+						                   STR_TO_DATE(a.arrival_date, '%Y-%m-%d') = STR_TO_DATE(?, '%Y-%m-%d')";
 
-		                 	$rs1 = $this->m_model->execSQL($query1)->row();
+		                 	$rs1 = $this->m_model->execSQL($query1, [$user_id, $cash_register_id, $arrival_date])->row();
 
 			                if (!empty($rs1)){
 			                 		$status  = false;
@@ -106,83 +97,93 @@ class Attedance extends REST_Controller
 			                	$query0 = "SELECT o.id as outlet_id, o.outlet_address, ifnull(o.latitude,0) as latitude, ifnull(o.longitude,0) as longitude
 								           from cash_reg cr
 								             join outlet o on cr.outlet_id=o.id 
-								             where cr.id = '".$cash_register_id."'";
+								             where cr.id = ?";
 
-							    $rs0 = $this->m_model->execSQL($query0)->row();               
+							    $rs0 = $this->m_model->execSQL($query0, [$cash_register_id])->row();               
+                             
+                                if (empty($rs0)){
+                                  			
+                          			$status  = false;
+				                 	$field	 = '';
+						            $message = 'Cash register tidak ditermukan pada outlet tersebut';
+						            $data    = null;
 
-                                if ($rs0->latitude != 0 && $rs0->longitude != 0){
-										$distance = $this->getDistance($rs0->latitude, $rs0->longitude, $arrival_latitude, $arrival_longitude);
-										if ($distance <= 0.1) { //1 = 1km
-										        $query2 = "INSERT INTO attedance 
-									                     (user_id, cash_register_id, arrival_date, arrival_latitude, arrival_longitude) VALUES
-									                     ('".$user_id."', '".$cash_register_id."', '".$arrival_date."', '".$arrival_latitude."', '".$arrival_longitude."')";   
-									            $this->m_model->execSQL($query2);
-									        
-										        $query2x = "SELECT id FROM attedance
-						                                    WHERE id = (SELECT MAX(id) as id FROM attedance)";
+                                }else{
+	                            
+	                                if ($rs0->latitude != 0 && $rs0->longitude != 0){
+											$distance = $this->getDistance($rs0->latitude, $rs0->longitude, $arrival_latitude, $arrival_longitude);
+											if ($distance <= 0.1) { //1 = 1km
+											        $query2 = "INSERT INTO attedance 
+										                     (user_id, cash_register_id, arrival_date, arrival_latitude, arrival_longitude) VALUES
+										                     (?, ?, ?, ?, ?)";   
+										            $this->m_model->execSQL($query2, [$user_id, $cash_register_id, $arrival_date, $arrival_latitude, $arrival_longitude]);
+										        
+											        $query2x = "SELECT id FROM attedance
+							                                    WHERE id = (SELECT MAX(id) as id FROM attedance)";
 
-								        		$rs2x = $this->m_model->execSQL($query2x)->row();
-								        		$id = $rs2x->id;
-								        	
-												//=======================INSERT LOG=================================// 
-										        $queryLog1 = "SELECT CONCAT('ABSEN MASUK => | user_id: ',ifnull(user_id,''),' / cash_register_id: ',ifnull(cash_register_id,''),
-										                     ' / arrival_date: ',ifnull(arrival_date,''),
-										                     ' / arrival_latitude: ',ifnull(arrival_latitude,''),
-										                     ' / arrival_longitude: ',ifnull(arrival_longitude,'')) 
-										                      as activity 
-										                       from attedance
-										                       where id = '$id'";
-										        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
-										        $activity = $rs_activity->activity;
+									        		$rs2x = $this->m_model->execSQL($query2x)->row();
+									        		$id = $rs2x->id;
+									        	
+													//=======================INSERT LOG=================================// 
+											        $queryLog1 = "SELECT CONCAT('ABSEN MASUK => | user_id: ',ifnull(user_id,''),' / cash_register_id: ',ifnull(cash_register_id,''),
+											                     ' / arrival_date: ',ifnull(arrival_date,''),
+											                     ' / arrival_latitude: ',ifnull(arrival_latitude,''),
+											                     ' / arrival_longitude: ',ifnull(arrival_longitude,'')) 
+											                      as activity 
+											                       from attedance
+											                       where id = ?";
+											        $rs_activity = $this->m_model->execSQL($queryLog1, [$id])->row();
+											        $activity = $rs_activity->activity;
 
-										        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-										                     ('".$user_id."', '".$id."', 'attedance', '".$arrival_date."', '".$activity."')";
-										                     $this->m_model->execSQL($queryLog2);
-										       //=======================INSERT LOG=================================//
+											        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+											                     (?, ?, ?, ?, ?)";
+											                     $this->m_model->execSQL($queryLog2, [$user_id, $id, 'attedance', $arrival_date, $activity]);
+											       //=======================INSERT LOG=================================//
 
-						          	    	    $status  = true;
-							            		$field	 = '';
-							            		$message ='Success Input Data';
-										} else {
-										        $status  = false;
-						                 		$field	 = '';
-								            	$message = 'absensi tidak dapat dilakukan karena anda tidak di lokasi outlet '.$rs0->outlet_address;
-								            	$data    = null;
-										}
+							          	    	    $status  = true;
+								            		$field	 = '';
+								            		$message ='Success Input Data';
+											} else {
+											        $status  = false;
+							                 		$field	 = '';
+									            	$message = 'absensi tidak dapat dilakukan karena anda tidak di lokasi outlet '.$rs0->outlet_address;
+									            	$data    = null;
+											}
 
-                                }else if($rs0->latitude == 0 && $rs0->longitude == 0){	
+	                                }else if($rs0->latitude == 0 && $rs0->longitude == 0){	
 
-						            $query2 = "INSERT INTO attedance 
-						                     (user_id, cash_register_id, arrival_date, arrival_latitude, arrival_longitude) VALUES
-						                     ('".$user_id."', '".$cash_register_id."', '".$arrival_date."', '".$arrival_latitude."', '".$arrival_longitude."')";   
-						            $this->m_model->execSQL($query2);
+							            $query2 = "INSERT INTO attedance 
+							                     (user_id, cash_register_id, arrival_date, arrival_latitude, arrival_longitude) VALUES
+							                     (?, ?, ?, ?, ?)";   
+							            $this->m_model->execSQL($query2, [$user_id, $cash_register_id, $arrival_date, $arrival_latitude, $arrival_longitude]);
 
-			            			$query2x = "SELECT id FROM attedance
-			                                    WHERE id = (SELECT MAX(id) as id FROM attedance)";
+				            			$query2x = "SELECT id FROM attedance
+				                                    WHERE id = (SELECT MAX(id) as id FROM attedance)";
 
-					        		$rs2x = $this->m_model->execSQL($query2x)->row();
-					        		$id = $rs2x->id;
-					        	
-									//=======================INSERT LOG=================================// 
-							        $queryLog1 = "SELECT CONCAT('ABSEN MASUK => | user_id: ',ifnull(user_id,''),' / cash_register_id: ',ifnull(cash_register_id,''),
-							                     ' / arrival_date: ',ifnull(arrival_date,''),
-							                     ' / arrival_latitude: ',ifnull(arrival_latitude,''),
-							                     ' / arrival_longitude: ',ifnull(arrival_longitude,'')) 
-							                      as activity 
-							                       from attedance
-							                       where id = '$id'";
-							        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
-							        $activity = $rs_activity->activity;
+						        		$rs2x = $this->m_model->execSQL($query2x)->row();
+						        		$id = $rs2x->id;
+						        	
+										//=======================INSERT LOG=================================// 
+								        $queryLog1 = "SELECT CONCAT('ABSEN MASUK => | user_id: ',ifnull(user_id,''),' / cash_register_id: ',ifnull(cash_register_id,''),
+								                     ' / arrival_date: ',ifnull(arrival_date,''),
+								                     ' / arrival_latitude: ',ifnull(arrival_latitude,''),
+								                     ' / arrival_longitude: ',ifnull(arrival_longitude,'')) 
+								                      as activity 
+								                       from attedance
+								                       where id = ?";
+								        $rs_activity = $this->m_model->execSQL($queryLog1, [$id])->row();
+								        $activity = $rs_activity->activity;
 
-							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-							                     ('".$user_id."', '".$id."', 'attedance', '".$arrival_date."', '".$activity."')";
-							                     $this->m_model->execSQL($queryLog2);
-							       //=======================INSERT LOG=================================//
-						        
-			          	    	    $status  = true;
-				            		$field	 = '';
-				            		$message ='Success Input Data';
-				            	}	
+								        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
+								                     (?, ?, ?, ?, ?)";
+								                     $this->m_model->execSQL($queryLog2, [$user_id, $id, 'attedance', $arrival_date, $activity]);
+								       //=======================INSERT LOG=================================//
+							        
+				          	    	    $status  = true;
+					            		$field	 = '';
+					            		$message ='Success Input Data';
+					            	}
+					            }		
 			            	}	
           	    	}
 
@@ -250,12 +251,12 @@ class Attedance extends REST_Controller
 							             join user u on a.user_id=u.id
 							             join cash_reg cr on a.cash_register_id=cr.id
 							             join outlet o on cr.outlet_id=o.id 
-							             where a.user_id ='".$user_id."' AND
-						                   a.cash_register_id = '".$cash_register_id."' AND
-						                   STR_TO_DATE(a.arrival_date, '%Y-%m-%d') = STR_TO_DATE('".$departure_date."', '%Y-%m-%d') AND
+							             where a.user_id =? AND
+						                   a.cash_register_id = ? AND
+						                   STR_TO_DATE(a.arrival_date, '%Y-%m-%d') = STR_TO_DATE(?, '%Y-%m-%d') AND
 						                   STR_TO_DATE(a.arrival_date + INTERVAL 4 hour, '%Y-%m-%d %H:%i:%s') <= NOW()";
 
-		                 	$rs0 = $this->m_model->execSQL($query0)->row();
+		                 	$rs0 = $this->m_model->execSQL($query0, [$user_id, $cash_register_id, $departure_post])->row();
 
 			 				if (empty($rs0)) {
 			 					$status  = false;
@@ -269,11 +270,11 @@ class Attedance extends REST_Controller
 									             join user u on a.user_id=u.id
 									             join cash_reg cr on a.cash_register_id=cr.id
 									             join outlet o on cr.outlet_id=o.id 
-									             where a.user_id ='".$user_id."' AND
-								                   a.cash_register_id = '".$cash_register_id."' AND
-								                   STR_TO_DATE(a.departure_date, '%Y-%m-%d') = STR_TO_DATE('".$departure_date."', '%Y-%m-%d')";
+									             where a.user_id =? AND
+								                   a.cash_register_id = ? AND
+								                   STR_TO_DATE(a.departure_date, '%Y-%m-%d') = STR_TO_DATE(?, '%Y-%m-%d')";
 
-				                 	$rs1 = $this->m_model->execSQL($query1)->row();
+				                 	$rs1 = $this->m_model->execSQL($query1, [$user_id, $cash_register_id, $departure_post])->row();
 
 					                if (!empty($rs1)){
 					                 		$status  = false;
@@ -290,26 +291,26 @@ class Attedance extends REST_Controller
 											             join user u on a.user_id=u.id
 											             join cash_reg cr on a.cash_register_id=cr.id
 											             join outlet o on cr.outlet_id=o.id 
-											             where a.user_id ='".$user_id."' AND
-										                   a.cash_register_id = '".$cash_register_id."' AND
-										                   STR_TO_DATE(a.arrival_date, '%Y-%m-%d') = STR_TO_DATE('".$departure_date."', '%Y-%m-%d')";
+											             where a.user_id =? AND
+										                   a.cash_register_id = ? AND
+										                   STR_TO_DATE(a.arrival_date, '%Y-%m-%d') = STR_TO_DATE(?, '%Y-%m-%d')";
 
-						                 	$rs2 = $this->m_model->execSQL($query2)->row();
+						                 	$rs2 = $this->m_model->execSQL($query2, [$user_id, $cash_register_id, $departure_post])->row();
 
 						                if (empty($rs2)){
 							                	
 							                	$query2x = "SELECT u.first_name
 												             FROM user u
-												             where u.id ='".$user_id."'";
+												             where u.id =?";
 
-							                 	$rs2x = $this->m_model->execSQL($query2x)->row();
+							                 	$rs2x = $this->m_model->execSQL($query2x, [$user_id])->row();
 							                 	
 							                 	$query2xx = "SELECT o.id as outlet_id, o.outlet_address
 												              FROM cash_reg cr
 												               join outlet o on cr.outlet_id=o.id 
-												             where cr.id = '".$cash_register_id."'";
+												             where cr.id = ?";
 
-							                 	$rs2xx = $this->m_model->execSQL($query2xx)->row();
+							                 	$rs2xx = $this->m_model->execSQL($query2xx, [$cash_register_id])->row();
 
 						                 		$status  = false;
 						                 		$field	 = '';
@@ -324,28 +325,29 @@ class Attedance extends REST_Controller
 
 		                                    $query3 = "SELECT a.id
 											           from attedance a
-											             where a.user_id ='".$user_id."' AND
-										                   a.cash_register_id = '".$cash_register_id."' AND
-										                   STR_TO_DATE(a.arrival_date, '%Y-%m-%d') = STR_TO_DATE('".$departure_date."', '%Y-%m-%d')";
+											             where a.user_id =? AND
+										                   a.cash_register_id = ? AND
+										                   STR_TO_DATE(a.arrival_date, '%Y-%m-%d') = STR_TO_DATE(?, '%Y-%m-%d')";
 
-					                 	    $rs3 = $this->m_model->execSQL($query3)->row();
+					                 	    $rs3 = $this->m_model->execSQL($query3, [$user_id, $cash_register_id, $departure_date])->row();
 		                                    $attedance_id = $rs3->id;
 
 											
 											$query0 = "SELECT o.id as outlet_id, o.outlet_address, ifnull(o.latitude,0) as latitude, ifnull(o.longitude,0) as longitude
 											           from cash_reg cr
 											             join outlet o on cr.outlet_id=o.id 
-											             where cr.id = '".$cash_register_id."'";
+											             where cr.id = ?";
 
-										    $rs0 = $this->m_model->execSQL($query0)->row();               
+										    $rs0 = $this->m_model->execSQL($query0, [$cash_register_id])->row();               
 
 			                                if ($rs0->latitude != 0 && $rs0->longitude != 0){
 													$distance = $this->getDistance($rs0->latitude, $rs0->longitude, $departure_latitude, $departure_longitude);
 													if ($distance <= 0.1) { //1 = 1km
-													        $query4 = "UPDATE attedance SET user_id='".$user_id."', cash_register_id='".$cash_register_id."', departure_date='".$departure_date."',
-			 						                                   departure_latitude='".$departure_latitude."', departure_longitude='".$departure_longitude."' 
-									                                   WHERE id='".$attedance_id."'";   
-												            $this->m_model->execSQL($query4);
+													        $query4 = "UPDATE attedance SET user_id=?, cash_register_id=?, departure_date=?,
+			 						                                   departure_latitude=?, departure_longitude=? 
+									                                   WHERE id=?";   
+												            $this->m_model->execSQL($query4, [$user_id, $cash_register_id, $departure_date, $departure_latitude, $departure_longitude, 
+												            	                    $attedance_id]);
 											        	
 															//=======================INSERT LOG=================================// 
 													        $queryLog1 = "SELECT CONCAT('ABSEN KELUAR => | user_id: ',ifnull(user_id,''),' / cash_register_id: ',ifnull(cash_register_id,''),
@@ -354,13 +356,13 @@ class Attedance extends REST_Controller
 													                     ' / arrival_longitude: ',ifnull(arrival_longitude,'')) 
 													                      as activity 
 													                       from attedance
-													                       where id = '$attedance_id'";
-													        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+													                       where id = ?";
+													        $rs_activity = $this->m_model->execSQL($queryLog1, [$attedance_id])->row();
 													        $activity = $rs_activity->activity;
 
 													        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-													                     ('".$user_id."', '".$attedance_id."', 'attedance', '".$departure_date."', '".$activity."')";
-													                     $this->m_model->execSQL($queryLog2);
+													                     (?, ?, ?, ?, ?)";
+													                     $this->m_model->execSQL($queryLog2, [$user_id, $attedance_id, 'attedance', $departure_date, $activity]);
 													       //=======================INSERT LOG=================================//
 												        
 									          	    	    $status  = true;
@@ -375,10 +377,10 @@ class Attedance extends REST_Controller
 
 			                                }else if($rs0->latitude == 0 && $rs0->longitude == 0){	
 
-			 						            $query4 = "UPDATE attedance SET user_id='".$user_id."', cash_register_id='".$cash_register_id."', departure_date='".$departure_date."',
-			 						                       departure_latitude='".$departure_latitude."', departure_longitude='".$departure_longitude."' 
-									                       WHERE id='".$attedance_id."'";   
-									            $this->m_model->execSQL($query4);
+			 						            $query4 = "UPDATE attedance SET user_id=?, cash_register_id=?, departure_date=?,
+			 						                       departure_latitude=?, departure_longitude=? 
+									                       WHERE id=?";   
+									            $this->m_model->execSQL($query4, [$user_id, $cash_register_id, $departure_date,$departure_latitude, $departure_longitude, $attedance_id]);
 
 									            //=======================INSERT LOG=================================// 
 										        $queryLog1 = "SELECT CONCAT('ABSEN KELUAR => | user_id: ',ifnull(user_id,''),' / cash_register_id: ',ifnull(cash_register_id,''),
@@ -387,13 +389,13 @@ class Attedance extends REST_Controller
 										                     ' / arrival_longitude: ',ifnull(arrival_longitude,'')) 
 										                      as activity 
 										                       from attedance
-										                       where id = '$attedance_id'";
-										        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+										                       where id = ?";
+										        $rs_activity = $this->m_model->execSQL($queryLog1, [$attedance_id])->row();
 										        $activity = $rs_activity->activity;
 
 										        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-										                     ('".$user_id."', '".$attedance_id."', 'attedance', '".$departure_date."', '".$activity."')";
-										                     $this->m_model->execSQL($queryLog2);
+										                     (?, ?, ?, ?, ?)";
+										                     $this->m_model->execSQL($queryLog2, [$user_id, $attedance_id, 'attedance', $departure_date, $activity]);
 										       //=======================INSERT LOG=================================//
 									        
 						          	    	    $status  = true;

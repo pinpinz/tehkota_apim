@@ -37,12 +37,12 @@ class Url_testing extends REST_Controller
 
   	// echo "halo hai selamat siang ini di batch2apim.";
 
-    $id = $this->input->get('id');
-    $sql_request = "select * from product where id=". $id ."";
-    $rs = $this->m_model->execSQL($sql_request)->result_array();
+    // $id = $this->input->get('id');
+    // $sql_request = "select * from product where id=". $id. "";
+    // $rs = $this->m_model->execSQL($sql_request)->result_array();
 
 
-    echo json_encode($rs);
+    // echo json_encode($rs);
         // $outlet  = '13,14';
         // $shipment = '';
         // $user_cashier_id  = '';

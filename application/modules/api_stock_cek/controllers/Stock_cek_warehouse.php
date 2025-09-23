@@ -22,15 +22,7 @@ class Stock_cek_warehouse extends REST_Controller
             ];
             $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
          }else if ($decodedToken['status'] == true){
-
-              $bearer_token = $this->input->get_request_header('Authorization');
-              $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-              $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+            if (empty(checkToken())) {
                 $data = [
                   "status" => false,
                   "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -75,34 +67,18 @@ class Stock_cek_warehouse extends REST_Controller
                     left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
 
                     WHERE p.published = 1
-                      AND (
-                          '$is_additional' = '' 
-                          OR '$is_additional' IS NULL
-                          OR IFNULL(p.is_additional, 0) = 0
-                          OR p.is_additional = '$is_additional'
-                      )
-                      AND (
-                          '$is_sall_only_promo' = '' 
-                          OR '$is_sall_only_promo' IS NULL
-                          OR IFNULL(p.is_sall_only_promo_ro, 0) = 0
-                          OR p.is_sall_only_promo_ro = '$is_sall_only_promo'
-                      )
-                      AND (
-                          '$search' = '' 
-                          OR '$search' IS NULL
-                          OR p.name LIKE CONCAT('%', '$search', '%')
-                      )
-                      AND (
-                          '$cmbitemID' = '' 
-                          OR p.id = '$cmbitemID'
-                      )
-                      AND (
-                          '$cmbitemcategoryID' = '' 
-                          OR pc.id = '$cmbitemcategoryID'
-                      )";                      
+                      AND (? = '' OR ? IS NULL OR IFNULL(p.is_additional,0) = 0 OR p.is_additional = ?)
+                      AND (? = '' OR ? IS NULL OR IFNULL(p.is_sall_only_promo_ro,0) = 0 OR p.is_sall_only_promo_ro = ?)
+                      AND (? = '' OR ? IS NULL OR p.name LIKE CONCAT('%', ?, '%'))
+                      AND (? = '' OR p.id = ?)
+                      AND (? = '' OR pc.id = ?)";                      
     
       
-          $result = $this->m_model->execSQL($query)->result_array();          
+          $result = $this->m_model->execSQL($query, [$is_additional, $is_additional, $is_additional,
+                                                    $is_sall_only_promo, $is_sall_only_promo, $is_sall_only_promo,
+                                                    $search, $search, $search,
+                                                    $cmbitemID, $cmbitemID,
+                                                    $cmbitemcategoryID, $cmbitemcategoryID])->result_array();          
 
     }
   
@@ -111,14 +87,13 @@ class Stock_cek_warehouse extends REST_Controller
 
 
   function cekCampaign($campaign_id,$warehouse_id) {     
-      // $query = "SELECT * FROM campaign 
-      //            where id='$campaign_id'";
+
       $query = "SELECT c.*, (
                               select count(*)
                                 from outlet_purchase_order opo
                                  join outlet_purchase_order_log opol on opol.id=opo.id
                                  left join actor aopolf on opol.payment_verificator_id=aopolf.id
-                                 where opo.doctype = 'PO' and opo.campaign_id = '$campaign_id' and opo.warehouse_id = '$warehouse_id' and ifnull(aopolf.step,0) != 2 and ifnull(opol.pending_act,0) != 6) as count_campaign_use_voucher,
+                                 where opo.doctype = 'PO' and opo.campaign_id = ? and opo.warehouse_id = ? and ifnull(aopolf.step,0) != 2 and ifnull(opol.pending_act,0) != 6) as count_campaign_use_voucher,
                                 
                                 (select count(*) as count
                                   from 
@@ -128,11 +103,11 @@ class Stock_cek_warehouse extends REST_Controller
                                      join outlet_purchase_order_log opol on opol.id=opo.id
                                      join outlet_purchase_order_item opoi on opoi.po_id=opo.id
                                      left join actor aopolf on opol.payment_verificator_id=aopolf.id
-                                     where opo.doctype = 'PO' and opoi.campaign_id = '$campaign_id' and opo.warehouse_id = '$warehouse_id' and ifnull(aopolf.step,0) != 2 and ifnull(opol.pending_act,0) != 6
+                                     where opo.doctype = 'PO' and opoi.campaign_id = ? and opo.warehouse_id = ? and ifnull(aopolf.step,0) != 2 and ifnull(opol.pending_act,0) != 6
                                      group by opo.id) as a) as count_campaign_use    
                FROM campaign c
-               where c.id='$campaign_id'";            
-      $result = $this->m_model->execSQL($query)->row();
+               where c.id=?";            
+      $result = $this->m_model->execSQL($query, [$campaign_id, $warehouse_id, $campaign_id, $warehouse_id, $campaign_id])->row();
       return ($result);
   }
 

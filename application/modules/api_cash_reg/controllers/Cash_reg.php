@@ -22,15 +22,7 @@ class Cash_reg extends REST_Controller
 			  ];
 			  $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
          }else if ($decodedToken['status'] == true){
-
-     		  $bearer_token = $this->input->get_request_header('Authorization');
-     		  $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-     		  $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+            if (empty(checkToken())) {
             	$data = [
 				    "status" => false,
 				    "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -69,10 +61,10 @@ class Cash_reg extends REST_Controller
 							           from cash_reg cr 
 							            join user u on cr.open_by = u.id
 							            join outlet o on cr.outlet_id = o.id
-						                 where cr.outlet_id ='".$outlet_id."' AND
+						                 where cr.outlet_id =? AND
 						                   ifnull(cr.close_by,0) = 0 AND
 						                   ifnull(cr.end_date,0) = 0"; 
-		                 	$rs1 = $this->m_model->execSQL($query1)->row();
+		                 	$rs1 = $this->m_model->execSQL($query1, [$outlet_id])->row();
 
 			                if (!empty($rs1)){
 			                 		$status  = false;
@@ -86,8 +78,8 @@ class Cash_reg extends REST_Controller
 
 						            $query2 = "INSERT INTO cash_reg 
 						                     (outlet_id, open_by, start_date) VALUES
-						                     ('".$outlet_id."', '".$open_by."', '".$start_date."')";   
-						            $this->m_model->execSQL($query2);
+						                     (?, ?, ?)";   
+						            $this->m_model->execSQL($query2, [$outlet_id, $open_by, $start_date]);
 						            
 						            $query3 = "SELECT * FROM cash_reg
 							                   WHERE id = (SELECT MAX(id) as id FROM cash_reg)";   
@@ -101,13 +93,13 @@ class Cash_reg extends REST_Controller
 							                     ' / closing_note: ',ifnull(closing_note,'')) 
 							                      as activity 
 							                       from cash_reg
-							                       where id = '$rs3->id'";
-							        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+							                       where id = ?";
+							        $rs_activity = $this->m_model->execSQL($queryLog1, [$rs3->id])->row();
 							        $activity = $rs_activity->activity;
 
 							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-							                     ('".$open_by."', '".$rs3->id."', 'cash_reg', '".$start_date."', '".$activity."')";
-							                     $this->m_model->execSQL($queryLog2);
+							                     (?, ?, ?, ?, ?)";
+							                     $this->m_model->execSQL($queryLog2, [$open_by, $rs3->id, 'cash_reg', $start_date, $activity]);
 							        //=======================INSERT LOG=================================//
 
 			          	    	    $status  = true;
@@ -181,19 +173,19 @@ class Cash_reg extends REST_Controller
 							           from cash_reg cr 
 							           join user u on cr.open_by = u.id
 							           join outlet o on cr.outlet_id = o.id
-						               where cr.outlet_id ='".$outlet_id."' AND
+						               where cr.outlet_id =? AND
 						                   ifnull(cr.close_by,0) = 0 AND
 						                   ifnull(cr.end_date,0) = 0"; 
-		                 	$rs1 = $this->m_model->execSQL($query1)->row();
+		                 	$rs1 = $this->m_model->execSQL($query1, [$outlet_id])->row();
 
 			                if (!empty($rs1)){
-						            $query2 = "UPDATE cash_reg SET close_by='".$close_by."', end_date='".$end_date."', closing_note='".$closing_note."' 
-						                     WHERE id='".$rs1->id."'";   
-						            $this->m_model->execSQL($query2);
+						            $query2 = "UPDATE cash_reg SET close_by=?, end_date=?, closing_note=? 
+						                     WHERE id=?";   
+						            $this->m_model->execSQL($query2, [$close_by, $end_date, $closing_note, $rs1->id]);
 						            
 						            $query3 = "SELECT * FROM cash_reg
-							                   WHERE id = '".$rs1->id."'";   
-							        $rs3 = $this->m_model->execSQL($query3)->row();
+							                   WHERE id = ?";   
+							        $rs3 = $this->m_model->execSQL($query3, [$rs1->id])->row();
 
 						            //=======================INSERT LOG=================================// 
 							        $queryLog1 = "SELECT CONCAT('TUTUP KASIR => | outlet_id: ',ifnull(outlet_id,''),' / open_by: ',ifnull(open_by,''),
@@ -202,13 +194,13 @@ class Cash_reg extends REST_Controller
 							                     ' / closing_note: ',ifnull(closing_note,'')) 
 							                      as activity 
 							                       from cash_reg
-							                       where id = '$rs1->id'";
-							        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+							                       where id = ?";
+							        $rs_activity = $this->m_model->execSQL($queryLog1, [$rs1->id])->row();
 							        $activity = $rs_activity->activity;
 
 							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-							                     ('".$close_by."', '".$rs1->id."', 'cash_reg', '".$end_date."', '".$activity."')";
-							                     $this->m_model->execSQL($queryLog2);
+							                     (?, ?, 'cash_reg', ?, ?)";
+							                     $this->m_model->execSQL($queryLog2, [$close_by, $rs1->id, 'cash_reg', $end_date, $activity]);
 							        //=======================INSERT LOG=================================//
 						        
 			          	    	    $status  = true;
@@ -221,8 +213,8 @@ class Cash_reg extends REST_Controller
 									           from cash_reg cr 
 									           join user u on cr.open_by = u.id
 									           join outlet o on cr.outlet_id = o.id
-								               where cr.outlet_id ='".$outlet_id."'"; 
-			                 		$rs4 = $this->m_model->execSQL($query4)->row();
+								               where cr.outlet_id =?"; 
+			                 		$rs4 = $this->m_model->execSQL($query4, [$outlet_id])->row();
 
 					            	$status  = false;
 				            		$field	 = '';

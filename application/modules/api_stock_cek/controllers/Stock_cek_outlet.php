@@ -22,15 +22,7 @@ class Stock_cek_outlet extends REST_Controller
             ];
             $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
          }else if ($decodedToken['status'] == true){
-
-              $bearer_token = $this->input->get_request_header('Authorization');
-              $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-              $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+            if (empty(checkToken())) {
                 $data = [
                   "status" => false,
                   "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -84,13 +76,13 @@ class Stock_cek_outlet extends REST_Controller
                      left join reg_districts rd on o.id_district=rd.id
                      left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
 
-                     WHERE p.published = 1 
-                       AND p.is_sall_to_outlet = 1
-                       AND ('$is_sall_only_promo' = '' OR p.is_sall_only_promo_outlet = '$is_sall_only_promo')
-                       AND ('$search' = '' OR p.name LIKE CONCAT('%','$search','%'))
-                       AND ('$cmbitemID' = '' OR p.id = '$cmbitemID')
-                       AND ('$cmbitemcategoryID' = '' OR pc.id = '$cmbitemcategoryID')
-                       AND ('$non_stock' = '' OR pc.non_stock = '$non_stock')
+                     WHERE p.published = 1
+                      AND p.is_sall_to_outlet = 1
+                      AND (? = '' OR p.is_sall_only_promo_outlet = ?)
+                      AND (? = '' OR p.name LIKE CONCAT('%', ?, '%'))
+                      AND (? = '' OR p.id = ?)
+                      AND (? = '' OR pc.id = ?)
+                      AND (? = '' OR pc.non_stock = ?)
                   ORDER BY 
       				     CASE 
       				        WHEN p.name LIKE 'jasmine%' THEN 0 
@@ -98,7 +90,8 @@ class Stock_cek_outlet extends REST_Controller
       				     END,
       				     p.name ASC";                      
       
-          $result = $this->m_model->execSQL($query)->result_array();
+          $result = $this->m_model->execSQL($query, [$is_sall_only_promo, $is_sall_only_promo, $search, $search, $cmbitemID, $cmbitemID, 
+                                                     $cmbitemcategoryID, $cmbitemcategoryID, $non_stock, $non_stock])->result_array();
                 
     }
   
@@ -107,13 +100,12 @@ class Stock_cek_outlet extends REST_Controller
 
 
   function cekCampaign($campaign_id,$outlet_id) {     
-      // $query = "SELECT * FROM campaign 
-      //            where id='$campaign_id'";
+
       $query = "SELECT c.*, (
                               select count(*)
                                 from tenant_transaction_order tto
                                  join cash_reg cr on tto.cash_register_id=cr.id
-                                 where tto.campaign_id = '$campaign_id' and cr.outlet_id = '$outlet_id' and tto.is_refound = 0) as count_campaign_use_voucher,
+                                 where tto.campaign_id = ? and cr.outlet_id = ? and tto.is_refound = 0) as count_campaign_use_voucher,
                                 
                                 (select count(*) as count
                                   from 
@@ -121,11 +113,11 @@ class Stock_cek_outlet extends REST_Controller
                                      select count(*) as count
                                        from tenant_transaction_item tti
                                        join cash_reg cr on tti.cash_register_id=cr.id
-                                       where tti.campaign_id = '$campaign_id' and cr.outlet_id ='$outlet_id' and tti.is_refound = 0
+                                       where tti.campaign_id = ? and cr.outlet_id = ? and tti.is_refound = 0
                                        group by tti.id) as a) as count_campaign_use     
                FROM campaign c
-               where c.id='$campaign_id'";                                 
-      $result = $this->m_model->execSQL($query)->row();
+               where c.id=?";                                 
+      $result = $this->m_model->execSQL($query, [$campaign_id, $outlet_id, $campaign_id, $outlet_id, $campaign_id])->row();
       return ($result);
   }
 

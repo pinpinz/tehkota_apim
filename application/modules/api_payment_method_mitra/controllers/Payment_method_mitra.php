@@ -106,7 +106,7 @@ class Payment_method_mitra extends REST_Controller
 
 										        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
 										                     (?, ?, ?, ?, ?)";
-										                     $this->m_model->execSQL($queryLog2, [$id_user, $rs3->id, 'payment_method_mitra', $timestamp, $activity]);
+										        $this->m_model->execSQL($queryLog2, [$id_user, $rs3->id, 'payment_method_mitra', $timestamp, $activity]);
 										       //=======================INSERT LOG=================================//
 
 						          	    	    $status  = true;
@@ -182,8 +182,8 @@ class Payment_method_mitra extends REST_Controller
 	 				    	$query1 = "SELECT o.*
 								        from outlet o
 										join mitra m on o.id_mitra=m.id
-								       where o.id = '".$id_outlet."' and m.id_user = '".$id_user."'"; 
-		                 	$rs1 = $this->m_model->execSQL($query1)->row();
+								       where o.id = ? and m.id_user = ?"; 
+		                 	$rs1 = $this->m_model->execSQL($query1, [$id_outlet, $id_user])->row();
 
 			                if (empty($rs1)){
 			                 		$status  = false;
@@ -194,14 +194,14 @@ class Payment_method_mitra extends REST_Controller
 			                }else{
 				            
 				            		$query2 = "UPDATE payment_method_mitra SET 
-				            		           payment_method='".$payment_method."', payment_name='".$payment_name."', account_number='".$account_number."', id_outlet='".$id_outlet."',
-				            		           is_active='".$is_active."'
-						                       WHERE id='".$id."'";   
-						            $this->m_model->execSQL($query2);
+				            		           payment_method=?, payment_name=?, account_number=?, id_outlet=?,
+				            		           is_active=?
+						                       WHERE id=?";   
+						            $this->m_model->execSQL($query2, [$payment_method, $payment_name, $account_number, $id_outlet, $is_active, $id]);
 						            
 						            $query3 = "SELECT * FROM payment_method_mitra
-							                   WHERE id = '".$id."'";   
-							        $rs3 = $this->m_model->execSQL($query3)->row();
+							                   WHERE id = ?";   
+							        $rs3 = $this->m_model->execSQL($query3,[$id])->row();
 
 
                                     $timestamp = date('Y-m-d H:i:s');
@@ -209,14 +209,14 @@ class Payment_method_mitra extends REST_Controller
 								    $queryLog1 = "SELECT concat('payment_method_mitra Edit => | payment_method: ',payment_method,' / payment_name: ',payment_name,
 								                 ' / id_outlet: ',id_outlet) as activity
 									              from payment_method_mitra
-									              where id = '$id'";
+									              where id = ?";
 
-							        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+							        $rs_activity = $this->m_model->execSQL($queryLog1,[$id])->row();
 							        $activity = $rs_activity->activity;
 
 							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-							                     ('".$id_user."', '".$id."', 'payment_method_mitra', '".$timestamp."', '".$activity."')";
-							                     $this->m_model->execSQL($queryLog2);
+							                     (?, ?, ?, ?, ?)";
+							                     $this->m_model->execSQL($queryLog2,[$id_user, $id, 'payment_method_mitra', $timestamp, $activity]);
 							       //=======================INSERT LOG=================================//
 
 					            	$status  = true;

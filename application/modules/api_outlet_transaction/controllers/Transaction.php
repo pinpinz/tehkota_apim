@@ -22,15 +22,7 @@ class Transaction extends REST_Controller
 			  ];
 			  $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
          }else if ($decodedToken['status'] == true){
-
-     		  $bearer_token = $this->input->get_request_header('Authorization');
-     		  $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-     		  $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+     		if (empty(checkToken())) {
             	$data = [
 				    "status" => false,
 				    "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -420,8 +412,8 @@ class Transaction extends REST_Controller
 
 									$query0 = "SELECT u.id 
 										           FROM user u 
-									               where u.id = '".$user_id."'";
-				                 	$rs0 = $this->m_model->execSQL($query0)->row();
+									               where u.id = ?";
+				                 	$rs0 = $this->m_model->execSQL($query0, [$user_id])->row();
 
 								if (empty($rs0)) {
 								            	
@@ -442,7 +434,7 @@ class Transaction extends REST_Controller
 									                             and cr.outlet_id='".$outlet_id."' 
 									                             and tto.payment_method='".$payment_method_id."' 
 									                             and tto.id = (SELECT max(id) as id FROM tenant_transaction_order WHERE is_refound=0)"; 
-					                 	$rs00 = $this->m_model->execSQL($query00)->row();
+					                 	$rs00 = $this->m_model->execSQL($query00, [$row_unix, $cash_register_id, $outlet_id, $payment_method_id])->row();
 
 									if (!empty($rs00)) {
 								            	
@@ -457,7 +449,7 @@ class Transaction extends REST_Controller
 						                                       LEFT JOIN outlet o on cr.outlet_id=o.id
 										                       LEFT JOIN mitra m on o.id_mitra=m.id
 												               where cr.id = '".$cash_register_id."' and cr.outlet_id='".$outlet_id."'"; 
-								                 	$rs0 = $this->m_model->execSQL($query0)->row();
+								                 	$rs0 = $this->m_model->execSQL($query0, [$cash_register_id, $outlet_id])->row();
 
 								            	if (empty($rs0)) {
 								            	
@@ -475,10 +467,11 @@ class Transaction extends REST_Controller
 									            	
 												            $query1 = "INSERT INTO tenant_transaction_order 
 												                     (row_unix, cash_register_id, outlet_id, payment_method, created_by, campaign_id, discount_percent, case_discount, transaction_date, shipment, tax_amount_online, fee_courier_online, user_payment_amount, transaction_note) VALUES
-												                     ('".$row_unix."', '".$cash_register_id."', '".$outlet_id."', '".$payment_method_id."', '".$user_id."', '".$campaign_id_voucher."', '".$discount_percent_voucher."', '".$case_discount_voucher."', '".$transaction_date."',
-												                       '".$shipment."', '".$tax_amount_online."', '".$fee_courier_online."', 
-												                       '".$user_payment_amount."', '".$transaction_note."')";   
-												            $this->m_model->execSQL($query1);
+												                     (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";   
+												            $this->m_model->execSQL($query1, [$row_unix, $cash_register_id, $outlet_id, $payment_method_id, $user_id, 
+												            	                              $campaign_id_voucher, $discount_percent_voucher, $case_discount_voucher, 
+												            	                              $transaction_date, $shipment, $tax_amount_online, $fee_courier_online, 
+												            	                              $user_payment_amount, $transaction_note]);
 
 											           	    $query2 = "SELECT tto.id, cr.outlet_id, m.tax_percent FROM tenant_transaction_order tto
 												                       LEFT JOIN cash_reg cr on tto.cash_register_id=cr.id
@@ -522,9 +515,10 @@ class Transaction extends REST_Controller
 
 													            	$query3 = "INSERT INTO tenant_transaction_item 
 												                              (id, cash_register_id, transaction_date, payment_method, invoice_num, product_id, bundling_qty, quantity, price, total_price, campaign_id, discount_percent, case_discount, additional_note) VALUES
-												                              ('".$id."', '".$cash_register_id."', '".$transaction_date."', '".$payment_method_id."', '".$logical_number_invoice."', '".$product_id."', '".$bundling_qty."', '".$qty."', '".$price."', '".$total_price."',  
-												                               '".$campaign_id."', '".$discount_percent."', '".$case_discount."', '".$note_item."')";   
-												                    $this->m_model->execSQL($query3);
+												                              (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";   
+												                    $this->m_model->execSQL($query3, [$id, $cash_register_id, $transaction_date, $payment_method_id, 
+												                    	                              $logical_number_invoice, $product_id, $bundling_qty, $qty, $price,$total_price, 
+												                    	                              $campaign_id, $discount_percent, $case_discount, $note_item]);
                                                                     
                                                                     //=======================update stock===========================//
 													                foreach ($rsCekStock->data as $listcs) {
@@ -534,13 +528,14 @@ class Transaction extends REST_Controller
                                                                             $Balance_last_in = date('Y-m-d H:i:s'); 
 
 	                                                                        $queryopsd = "DELETE FROM outlet_product_stock
-	                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$outlet_id."'";      
-													                        $this->m_model->execSQL($queryopsd);
+	                                                                                       WHERE ItemCode = ? and Outlet = ?";      
+													                        $this->m_model->execSQL($queryopsd, [$listcs->product_id, $outlet_id]);
 
 	                                                                        $queryops = "INSERT INTO outlet_product_stock 
 													                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
-													                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$outlet_id."', '".$updateStock."', '".$Balance_last_in."')";   
-													                        $this->m_model->execSQL($queryops);
+													                              (?, ?, ?, ?, ?)";   
+													                        $this->m_model->execSQL($queryops, [$listcs->product_id, $listcs->product_name, $outlet_id,
+													                        	                                $updateStock, $Balance_last_in]);
                                                                        } 	
 																	}
                                                                     //=======================update stock===========================//
@@ -559,11 +554,12 @@ class Transaction extends REST_Controller
 												            $payment_amount_plus_tax = ($payment_amount + $tax_amount + $tax_amount_online + $fee_courier_online) - $discount_amount;    
 												            
 
-												            $query4 = "UPDATE tenant_transaction_order SET invoice_num='".$logical_number_invoice."',
-						                                               tax_percent='".$tax_percent."', tax_amount='".$tax_amount."', discount_amount='".$discount_amount."',
-						                                               payment_amount='".$payment_amount."', payment_amount_plus_tax='".$payment_amount_plus_tax."' 
-												                       WHERE id='".$id."'";   
-												            $this->m_model->execSQL($query4);
+												            $query4 = "UPDATE tenant_transaction_order SET invoice_num=?,
+						                                               tax_percent=?, tax_amount=?, discount_amount=?,
+						                                               payment_amount=?, payment_amount_plus_tax=? 
+												                       WHERE id=?";   
+												            $this->m_model->execSQL($query4, [$logical_number_invoice,$tax_percent, $tax_amount, $discount_amount, 
+												            	                              $payment_amount, $payment_amount_plus_tax, $id]);
 
 
 													       //=======================INSERT LOG=================================// 
@@ -571,14 +567,14 @@ class Transaction extends REST_Controller
 												              from tenant_transaction_order tto
 												               left join tenant_transaction_item tti on tto.id=tti.id
 												               left join product p on tti.product_id=p.id
-												              where tto.id = '$id'";
+												              where tto.id = ?";
 
-													        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+													        $rs_activity = $this->m_model->execSQL($queryLog1, [$id])->row();
 													        $activity = $rs_activity->activity;
 
 													        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-													                     ('".$user_id."', '".$id."', 'tenant_transaction_order', '".$transaction_date."', '".$activity."')";
-													                     $this->m_model->execSQL($queryLog2);
+													                     (?, ?, ?, ?, ?)";
+													                     $this->m_model->execSQL($queryLog2, [$user_id, $id, 'tenant_transaction_order', $transaction_date, $activity]);
 													       //=======================INSERT LOG=================================//
 
 									        			    $status = true;
@@ -889,8 +885,8 @@ class Transaction extends REST_Controller
 									                       LEFT JOIN cash_reg cr on tto.cash_register_id=cr.id
 									                       LEFT JOIN outlet o on cr.outlet_id=o.id
 									                       LEFT JOIN mitra m on o.id_mitra=m.id
-									                       WHERE tto.id = $id";   
-						            $rs000 = $this->m_model->execSQL($query000)->row();
+									                       WHERE tto.id = ?";   
+						            $rs000 = $this->m_model->execSQL($query000, [$id])->row();
 
 						            $transaction_date = $rs000->transaction_date;
 
@@ -905,8 +901,8 @@ class Transaction extends REST_Controller
 
 										$query00 = "SELECT u.id 
 											           FROM user u 
-										               where u.id = '".$user_id."'";
-					                 	$rs00 = $this->m_model->execSQL($query00)->row();
+										               where u.id = ?";
+					                 	$rs00 = $this->m_model->execSQL($query00, [$user_id])->row();
 
 									if (empty($rs00)) {
 									            	
@@ -923,10 +919,10 @@ class Transaction extends REST_Controller
 				                                       LEFT JOIN outlet o on cr.outlet_id=o.id
 								                       LEFT JOIN mitra m on o.id_mitra=m.id
 								                       JOIN tenant_transaction_order tto on tto.cash_register_id=cr.id
-										               where cr.id = '".$cash_register_id."' and cr.outlet_id='".$outlet_id."' and
-										                     tto.id = '".$id."' and tto.is_refound = 0 and cr.close_by is null"; 
+										               where cr.id = ? and cr.outlet_id=? and
+										                     tto.id = ? and tto.is_refound = 0 and cr.close_by is null"; 
 										               //ketika sudah tutup casir maka sudah tidak bisa edit transaksi karena yang bisa edit hanya cas reg yang add data// 
-										    $rs0 = $this->m_model->execSQL($query0)->row();
+										    $rs0 = $this->m_model->execSQL($query0, [$cash_register_id, $outlet_id, $id])->row();
 										    $logical_number_invoice = $rs0->invoice_num;                
 
 						            	if (empty($rs0)) {
@@ -945,33 +941,33 @@ class Transaction extends REST_Controller
 								       				//==========================update stok=========================================//
 											          $queryt = "SELECT *
 											                      FROM tenant_transaction_item 
-											                      WHERE id = '".$id."'";
-											          $rst = $this->m_model->execSQL($queryt)->result_array();
+											                      WHERE id = ?";
+											          $rst = $this->m_model->execSQL($queryt, [$id])->result_array();
 											          
 											          foreach ($rst as $list) {
 											              
 											            $q1 = "SELECT * FROM outlet_product_stock
-											                    WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$outlet_id."'";
-											            $listcs = $this->m_model->execSQL($q1)->row();
+											                    WHERE ItemCode = ? and Outlet = ?";
+											            $listcs = $this->m_model->execSQL($q1, [$list['product_id'], $outlet_id])->row();
 
 											            $updateStock = ($listcs->Balance + $list['quantity']);
 											            $Balance_last_in = date('Y-m-d H:i:s');
 
 											            $queryopsd = "DELETE FROM outlet_product_stock
-											                           WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$outlet_id."'";      
-											            $this->m_model->execSQL($queryopsd);
+											                           WHERE ItemCode = ? and Outlet = ?";      
+											            $this->m_model->execSQL($queryopsd, [$list['product_id'], $outlet_id]);
 
 											            $queryops = "INSERT INTO outlet_product_stock 
 											                  (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
-											                  ('".$list['product_id']."', '', '".$outlet_id."', '".$updateStock."', '".$Balance_last_in."')";
-											            $$this->m_model->execSQL($queryops);      
+											                  (?, ?, ?, ?, ?)";
+											            $$this->m_model->execSQL($queryops, [$list['product_id'], '', $outlet_id, $updateStock, $Balance_last_in]);      
 											          
 											          } 
 											        //==========================update stok=========================================//
 
 										            $query1 = "DELETE FROM tenant_transaction_item
-										                       WHERE `index` in (SELECT `index` FROM tenant_transaction_item WHERE id = '".$id."')";   
-										            $this->m_model->execSQL($query1);
+										                       WHERE `index` in (SELECT `index` FROM tenant_transaction_item WHERE id = ?)";   
+										            $this->m_model->execSQL($query1, [$id]);
 	                                                
 	                                                //==========================detail===================================//
 										          	if (!empty($field_data['detail'])){ 
@@ -1003,10 +999,10 @@ class Transaction extends REST_Controller
 
 											            	$query2 = "INSERT INTO tenant_transaction_item 
 										                              (id, cash_register_id, transaction_date, payment_method, invoice_num, product_id, bundling_qty, quantity, price, total_price, campaign_id, discount_percent, case_discount, additional_note) VALUES
-										                              ('".$id."', '".$cash_register_id."', '".$transaction_date."', '".$payment_method_id."', '".$logical_number_invoice."', '".$product_id."', '".$bundling_qty."', 
-										                               '".$qty."', '".$price."',  
-										                               '".$total_price."', '".$campaign_id."', '".$discount_percent."', '".$case_discount."','".$note_item."')";  
-										                    $this->m_model->execSQL($query2);
+										                              (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";  
+										                    $this->m_model->execSQL($query2, [$id, $cash_register_id, $transaction_date, $payment_method_id, 
+										                    	                              $logical_number_invoice, $product_id, $bundling_qty, $qty, $price, 
+										                    	                              $total_price, $campaign_id, $discount_percent, $case_discount,$note_item]);
 
 	                                                        //=======================update stock===========================//
 											                foreach ($rsCekStock->data as $listcs) {
@@ -1016,13 +1012,14 @@ class Transaction extends REST_Controller
                                                                     $Balance_last_in = date('Y-m-d H:i:s'); 
 
                                                                     $queryopsd = "DELETE FROM outlet_product_stock
-                                                                                   WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$outlet_id."'";      
-											                        $this->m_model->execSQL($queryopsd);
+                                                                                   WHERE ItemCode = ? and Outlet = ?";      
+											                        $this->m_model->execSQL($queryopsd, [$listcs->product_id, $outlet_id]);
 
                                                                     $queryops = "INSERT INTO outlet_product_stock 
 											                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
-											                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$outlet_id."', '".$updateStock."', '".$Balance_last_in."')";   
-											                        $this->m_model->execSQL($queryops);
+											                              (?, ?, ?, ?, ?)";   
+											                        $this->m_model->execSQL($queryops, [$listcs->product_id, $listcs->product_name, $outlet_id,$updateStock, 
+											                        	                                $Balance_last_in]);
                                                                } 	
 															}
                                                             //=======================update stock===========================//
@@ -1042,16 +1039,18 @@ class Transaction extends REST_Controller
 									            	$tax_amount = ($payment_amount * $tax_percent) / 100;
 									            	$payment_amount_plus_tax = ($payment_amount + $tax_amount + $tax_amount_online + $fee_courier_online) - $discount_amount; 
 
-										            $query3 = "UPDATE tenant_transaction_order SET cash_register_id='".$cash_register_id."', outlet_id='".$outlet_id."',
-										                       payment_method='".$payment_method_id."', 
-										                       created_by='".$user_id."', 
-										                       shipment='".$shipment."', tax_amount_online='".$tax_amount_online."',
-										                       fee_courier_online='".$fee_courier_online."', payment_amount='".$payment_amount."', user_payment_amount='".$user_payment_amount."', 
-										                       transaction_note='".$transaction_note."', tax_percent='".$tax_percent."', tax_amount='".$tax_amount."', 
-										                       discount_amount='".$discount_amount."',  
-										                       payment_amount_plus_tax='".$payment_amount_plus_tax."'
-										                       WHERE id='".$id."'";   
-										            $this->m_model->execSQL($query3);
+										            $query3 = "UPDATE tenant_transaction_order SET cash_register_id=?, outlet_id=?,
+										                       payment_method=?, 
+										                       created_by=?, 
+										                       shipment=?, tax_amount_online=?,
+										                       fee_courier_online=?, payment_amount=?, user_payment_amount=?, 
+										                       transaction_note=?, tax_percent=?, tax_amount=?, 
+										                       discount_amount=?,  
+										                       payment_amount_plus_tax=?
+										                       WHERE id=?";   
+										            $this->m_model->execSQL($query3, [$cash_register_id, $outlet_id, $payment_method_id, $user_id, $shipment, $tax_amount_online,
+										            	                              $fee_courier_online, $payment_amount, $user_payment_amount,$transaction_note, $tax_percent, 
+										            	                              $tax_amount,$discount_amount,$payment_amount_plus_tax, $id]);
 
 													
 													$timestamp    = date('Y-m-d H:i:s');
@@ -1061,14 +1060,14 @@ class Transaction extends REST_Controller
 										              from tenant_transaction_order tto
 										               left join tenant_transaction_item tti on tto.id=tti.id
 										               left join product p on tti.product_id=p.id
-										              where tto.id = '$id'";
+										              where tto.id = ?";
 
-											        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+											        $rs_activity = $this->m_model->execSQL($queryLog1, [$id])->row();
 											        $activity = $rs_activity->activity;
 
 											        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-											                     ('".$user_id."', '".$id."', 'tenant_transaction_order', '".$timestamp."', '".$activity."')";
-											                     $this->m_model->execSQL($queryLog2);
+											                     (?, ?, ?, ?, ?)";
+											                     $this->m_model->execSQL($queryLog2, [$user_id, $id, 'tenant_transaction_order', $timestamp, $activity]);
 											       //=======================INSERT LOG=================================//
 
 							        			    $status = true;
@@ -1154,10 +1153,10 @@ class Transaction extends REST_Controller
 			                                       LEFT JOIN outlet o on cr.outlet_id=o.id
 							                       LEFT JOIN mitra m on o.id_mitra=m.id
 							                       JOIN tenant_transaction_order tto on tto.cash_register_id=cr.id
-									               where cr.id = '".$cash_register_id."' and cr.outlet_id='".$outlet_id."' and
-									                     tto.id = '".$id."' and tto.is_refound = 0 and m.id_user = '".$user_id."' and cr.close_by is null"; 
+									               where cr.id = ? and cr.outlet_id=? and
+									                     tto.id = ? and tto.is_refound = 0 and m.id_user = ? and cr.close_by is null"; 
 									               //ketika sudah tutup casir maka sudah tidak bisa edit transaksi karena yang bisa edit hanya cas reg yang add data//      
-					                 	$rs0 = $this->m_model->execSQL($query0)->row();
+					                 	$rs0 = $this->m_model->execSQL($query0, [$cash_register_id, $outlet_id, $id, $user_id])->row();
 
 
 					            	if (empty($rs0)) {
@@ -1177,8 +1176,8 @@ class Transaction extends REST_Controller
                                                  //=======================update stock===========================//
                                                 $query3  = "SELECT tti.product_id, tti.quantity as qty 
 										    	               FROM tenant_transaction_item tti
-												               where tti.id = '".$id."'";    
-										        $rs3 = $this->m_model->execSQL($query3)->result_array();
+												               where tti.id = ?";    
+										        $rs3 = $this->m_model->execSQL($query3, [$id])->result_array();
 
 									         	$field_data = [
 										             'outlet_id' => $outlet_id,
@@ -1201,28 +1200,28 @@ class Transaction extends REST_Controller
 		                                                        $Balance_last_in = date('Y-m-d H:i:s'); 
 
 		                                                        $queryopsd = "DELETE FROM outlet_product_stock
-		                                                                       WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$outlet_id."'";      
-										                        $this->m_model->execSQL($queryopsd);
+		                                                                       WHERE ItemCode = ? and Outlet = ?";      
+										                        $this->m_model->execSQL($queryopsd, [$listcs->product_id, $outlet_id]);
 
 		                                                        $queryops = "INSERT INTO outlet_product_stock 
 										                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
-										                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$outlet_id."', '".$updateStock."', '".$Balance_last_in."')";   
-										                        $this->m_model->execSQL($queryops);
+										                              (?, ?, ?, ?, ?)";   
+										                        $this->m_model->execSQL($queryops, [$listcs->product_id, $listcs->product_name, $outlet_id, $updateStock, $Balance_last_in]);
 		                                                   } 	
 														}
 												
 													}
                                                    
                                                     //=======================update is refund========================//
-													$query1 = "UPDATE tenant_transaction_order SET is_refound='".$is_refound."', refound_user_id='".$user_id."', 
-										                       refound_note='".$refound_note."', refound_date='".$refound_date."'
-										                       WHERE id='".$id."'";   
-										            $this->m_model->execSQL($query1);
+													$query1 = "UPDATE tenant_transaction_order SET is_refound=?, refound_user_id=?, 
+										                       refound_note=?, refound_date=?
+										                       WHERE id=?";   
+										            $this->m_model->execSQL($query1, [$is_refound, $user_id, $refound_note, $refound_date, $id]);
 
-										            $query2 = "UPDATE tenant_transaction_item SET is_refound='".$is_refound."', refound_note='".$refound_note."',
-										                       refound_date='".$refound_date."' 
-										                       WHERE id='".$id."'";   
-										            $this->m_model->execSQL($query2);
+										            $query2 = "UPDATE tenant_transaction_item SET is_refound=?, refound_note=?,
+										                       refound_date=? 
+										                       WHERE id=?";   
+										            $this->m_model->execSQL($query2, [$is_refound, $refound_note, $refound_date, $id]);
 
 
 													
@@ -1233,14 +1232,14 @@ class Transaction extends REST_Controller
 										              from tenant_transaction_order tto
 										               left join tenant_transaction_item tti on tto.id=tti.id
 										               left join product p on tti.product_id=p.id
-										              where tto.id = '$id'";
+										              where tto.id = ?";
 
-											        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+											        $rs_activity = $this->m_model->execSQL($queryLog1, [$id])->row();
 											        $activity = $rs_activity->activity;
 
 											        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-											                     ('".$user_id."', '".$id."', 'tenant_transaction_order', '".$timestamp."', '".$activity."')";
-											                     $this->m_model->execSQL($queryLog2);
+											                     (?, ?, ?, ?, ?)";
+											                     $this->m_model->execSQL($queryLog2, [$user_id, $id, 'tenant_transaction_order', $timestamp, $activity]);
 											       //=======================INSERT LOG=================================//
 
 										            //=======================update is refund========================//

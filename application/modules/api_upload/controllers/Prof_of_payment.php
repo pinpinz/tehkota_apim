@@ -22,15 +22,7 @@ class Prof_of_payment extends REST_Controller
 			  ];
 			  $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
          }else if ($decodedToken['status'] == true){
-
-     		  $bearer_token = $this->input->get_request_header('Authorization');
-     		  $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-     		  $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+            if (empty(checkToken())) {
             	$data = [
 				    "status" => false,
 				    "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -88,9 +80,9 @@ class Prof_of_payment extends REST_Controller
 	                              when ((pm.payment_method = 'COD' /*and ifnull(opoa.total_cash,0) = 0*/) or (pm.payment_method = 'COD_TERM')) then
 	                                   /*opoa.prof_of_payment is null and*/ ifnull(aopolf.step,0) = 0 and ifnull(ta.type,0) = 0 and ifnull(opol.pending_act,0) = 5
 	                            end       
-	                            and opo.id='".$id."'";
+	                            and opo.id=?";
 	              
-	              $rs0 = $this->m_model->execSQL($query0)->row();            
+	              $rs0 = $this->m_model->execSQL($query0, [$id])->row();            
                 
                 if (!empty($rs0)){
 
@@ -101,21 +93,21 @@ class Prof_of_payment extends REST_Controller
 
 			          if ( move_uploaded_file($_FILES["file"]["tmp_name"], '../'.$root.$url_path.$id.'_1.'.$extension) ) {
 			              
-			              $query = "UPDATE outlet_purchase_order_attachment SET prof_of_payment='".$url_path.$id.'_1.'.$extension."' 
-			                       WHERE id_po='$id'";
-			              $this->m_model->execSQL($query);
+			              $query = "UPDATE outlet_purchase_order_attachment SET prof_of_payment=? 
+			                       WHERE id_po=?";
+			              $this->m_model->execSQL($query, [$url_path.$id.'_1.'.$extension, $id]);
 		                 
                           
                           $query3 = "SELECT * FROM outlet_purchase_order
-							         WHERE id = '$id'";   
-						  $rs3 = $this->m_model->execSQL($query3)->row();
+							         WHERE id = ?";   
+						  $rs3 = $this->m_model->execSQL($query3, [$id])->row();
 
                           $timestamp   = date('Y-m-d H:i:s');
                             
 						 //=======================INSERT LOG=================================// 
 				          $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-				                     ('$rs3->id_user', '".$id."', 'outlet_purchase_order', '".$timestamp."', 'UPLOAD BUKTI TRANSFER')";
-				                     $this->m_model->execSQL($queryLog2);
+				                     (?, ?, ?, ?, ?)";
+				                     $this->m_model->execSQL($queryLog2, [$rs3->id_user, $id, 'outlet_purchase_order', $timestamp, 'UPLOAD BUKTI TRANSFER']);
 				         //=======================INSERT LOG=================================//
 
 			              $result = [
@@ -190,9 +182,9 @@ class Prof_of_payment extends REST_Controller
 	    }else{
      	          $query0 = "SELECT id, payment_method, payment_name, account_number, id_outlet, concat('".root_image()."', media) as media 
      	                     FROM payment_method_mitra 
-                             where id='".$id."'";
+                             where id=?";
 	              
-	              $rs0 = $this->m_model->execSQL($query0)->row();            
+	              $rs0 = $this->m_model->execSQL($query0, [$id])->row();            
                 
                 if (!empty($rs0)){
 
@@ -203,16 +195,16 @@ class Prof_of_payment extends REST_Controller
 
 			          if ( move_uploaded_file($_FILES["file"]["tmp_name"], '../'.$root.$url_path.$id.'_1.'.$extension) ) {
 			              
-			              $query = "UPDATE payment_method_mitra SET media='".$url_path.$id.'_1.'.$extension."' 
-			                       WHERE id='$id'";
-			              $this->m_model->execSQL($query);
+			              $query = "UPDATE payment_method_mitra SET media=? 
+			                       WHERE id=?";
+			              $this->m_model->execSQL($query, [$url_path.$id.'_1.'.$extension, $id]);
 		                 
                           $timestamp   = date('Y-m-d H:i:s');
                             
 						 //=======================INSERT LOG=================================// 
 				          $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-				                     ('', '".$id."', 'payment_method_mitra', '".$timestamp."', 'UPLOAD FOTO PAYMENT METHOD')";
-				                     $this->m_model->execSQL($queryLog2);
+				                     (?, ?, ?, ?, ?)";
+				                     $this->m_model->execSQL($queryLog2, ['', $id, 'payment_method_mitra', $timestamp, 'UPLOAD FOTO PAYMENT METHOD']);
 				         //=======================INSERT LOG=================================//
 
 			              $result = [

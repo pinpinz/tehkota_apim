@@ -1443,10 +1443,10 @@ class Lookup extends REST_Controller
 						    )
 						    -- filter tanggal
 						    AND (
-							    ($endDate = '' 
+							    (ifnull($endDate,'') = '' 
 							        AND tto.transaction_date >= $firstDateSO1 
 							        AND tto.transaction_date <= $firstDateSO2)
-							    OR ($endDate != '' 
+							    OR (ifnull($endDate,'') != '' 
 							        AND tto.transaction_date >= $firstDate 
 							        AND tto.transaction_date <= $lastDate)
 							    )"; 
@@ -1532,7 +1532,7 @@ class Lookup extends REST_Controller
     {
 
 				               
- 	       $case = safeInt($this->input->get('case'));  
+ 	       $case = safeStr($this->input->get('case'));  
  	       $id = safeInt($this->input->get('id'));
 
 	        switch ($case) {
@@ -1724,6 +1724,7 @@ class Lookup extends REST_Controller
 				];
 			}
 	  	  
+	  	  // var_dump($query);
 	  	  $this->response($result, REST_Controller::HTTP_OK);	     
     }
 	

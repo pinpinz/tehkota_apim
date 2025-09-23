@@ -110,13 +110,13 @@ class User extends REST_Controller
 				                     ' / device_name: ',ifnull(ul.device_name,''),' / timestamp: ',ifnull(ul.timestamp,'')) 
 				                      as activity 
 				                       from user_login ul
-				                       where ul.id = '$id'";
-				        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+				                       where ul.id = ?";
+				        $rs_activity = $this->m_model->execSQL($queryLog1, [$id])->row();
 				        $activity = $rs_activity->activity;
 
 				        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-				                     ('".$id_user."', '".$id."', 'user_login', '".$timestamp."', '".$activity."')";
-				                     $this->m_model->execSQL($queryLog2);
+				                     (?, ?, ?, ?, ?)";
+				                     $this->m_model->execSQL($queryLog2, [$id_user, $id, 'user_login', $timestamp, $activity]);
 				       //=======================INSERT LOG=================================//
 
 						$result = [
@@ -201,15 +201,7 @@ class User extends REST_Controller
 			   ];
          	   $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);	
         }else if ($decodedToken['status'] == true){
-
-     		  $bearer_token = $this->input->get_request_header('Authorization');
-     		  $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-     		  $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+     		if (empty(checkToken())) {
             	$data = [
 				    "status" => false,
 				    "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -217,9 +209,9 @@ class User extends REST_Controller
                 $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);	
             }else{
 
-         	    $user_id = $this->input->get('user');
-		   	    $query = "SELECT id, first_name, lastname, email FROM user where id='$user_id'";
-	            $rs = $this->m_model->execSQL($query)->row();
+         	    $user_id = safeInt($this->input->get('user'));
+		   	    $query = "SELECT id, first_name, lastname, email FROM user where id=?";
+	            $rs = $this->m_model->execSQL($query, [$user_id])->row();
 
 			      if (!empty($rs)){  
 			        $result = [
@@ -253,21 +245,21 @@ class User extends REST_Controller
             $user_id = $this->input->get('user_id');
 
             $bearer_token = $this->input->get_request_header('Authorization');
-     		$token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
+     		$token = safeStr(substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token)));
 
     		$timestamp = date('Y-m-d H:i:s');
             
             $query2x = "SELECT id,id_user FROM user_login
-                                    WHERE token = '$token'";
+                                    WHERE token = ?";
 
-    		$rs2x = $this->m_model->execSQL($query2x)->row();
+    		$rs2x = $this->m_model->execSQL($query2x, [$token])->row();
     		$id = $rs2x->id;
     		$id_user = $rs2x->id_user;
 
 			//=======================INSERT LOG=================================// 
 	        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
 	                     ('".$id_user."', '', 'user_login', '".$timestamp."', 'Logout')";
-	                     $this->m_model->execSQL($queryLog2);
+	        $this->m_model->execSQL($queryLog2, [$id_user, '', 'user_login', $timestamp, 'Logout']);
 	       //=======================INSERT LOG=================================//
            
             $rs = $this->mu->destroy_token($user_id,$token);

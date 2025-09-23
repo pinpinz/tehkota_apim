@@ -22,15 +22,7 @@ class Purchase extends REST_Controller
 			  ];
 			  $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
          }else if ($decodedToken['status'] == true){
-
-     		  $bearer_token = $this->input->get_request_header('Authorization');
-     		  $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-     		  $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+            if (empty(checkToken())) {
             	$data = [
 				    "status" => false,
 				    "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -165,9 +157,9 @@ class Purchase extends REST_Controller
 						                join user_internal ui on w.warehouse_manager_id=ui.id
 						                /*join actor awp on wp.ac_sekertaris=awp.id*/
 						              WHERE 
-						              /*awp.step = 1 and*/ o.id='".$outlet_id."'";
+						              /*awp.step = 1 and*/ o.id=?";
 
-				          	$rs = $this->m_model->execSQL($query)->row();
+				          	$rs = $this->m_model->execSQL($query, [$outlet_id])->row();
                             
                             if (!empty($rs)) {
                                 $is_valid = true;
@@ -310,8 +302,8 @@ class Purchase extends REST_Controller
 
 									$query0 = "SELECT u.id 
 										           FROM user u 
-									               where u.id = '".$user_id."'";
-				                 	$rs0 = $this->m_model->execSQL($query0)->row();
+									               where u.id = ?";
+				                 	$rs0 = $this->m_model->execSQL($query0, [$user_id])->row();
 
 								if (empty($rs0)) {
 								            	
@@ -326,12 +318,12 @@ class Purchase extends REST_Controller
 											           FROM outlet_purchase_order opo
 											            JOIN outlet_purchase_order_log opol on opol.id=opo.id
 											            left join actor aopolf on opol.payment_verificator_id=aopolf.id 
-										               where /*opo.row_unix = '$row_unix' and*/ opo.outlet_id = '".$outlet_id."' 
+										               where /*opo.row_unix = '$row_unix' and*/ opo.outlet_id = ? 
 										                
-										                             and opo.warehouse_id='".$warehouse_id."'
-										                             and opo.payment_amount = '".$field_data['payment_amount']."'
+										                             and opo.warehouse_id=?
+										                             and opo.payment_amount = ?
 										                             and STR_TO_DATE(opo.purchase_date, '%Y-%m-%d') = CURDATE()
-										                             and opo.payment_method_id = '".$payment_method_id."'
+										                             and opo.payment_method_id = ?
 										                             and ifnull(aopolf.step,0) != 2
 										                             and ifnull(pending_act,0) != 6
 										                             /*
@@ -341,7 +333,7 @@ class Purchase extends REST_Controller
 																				    LEFT JOIN actor aopolf on opol.payment_verificator_id=aopolf.id
 																				   where ifnull(aopolf.step,0) != 2)
 																	 */";
-					                 	$rs00 = $this->m_model->execSQL($query00)->row();
+					                 	$rs00 = $this->m_model->execSQL($query00, [$outlet_id,$warehouse_id,$field_data['payment_amount'],$payment_method_id])->row();
 
 									if (!empty($rs00)) {
 								            	
@@ -357,8 +349,8 @@ class Purchase extends REST_Controller
 														    join payment_method pm on opo.payment_method_id=pm.id
 														    left join actor aopolf on opol.payment_verificator_id=aopolf.id
 														     where opo.doctype = 'PO' AND opo.reff_id = 0 and 
-														         ifnull(aopolf.step,0) = 0 AND pm.payment_method = 'COD_TERM' AND opo.outlet_id = '".$outlet_id."'";
-		                                    $rs000 = $this->m_model->execSQL($query000)->row();
+														         ifnull(aopolf.step,0) = 0 AND pm.payment_method = 'COD_TERM' AND opo.outlet_id = ?";
+		                                    $rs000 = $this->m_model->execSQL($query000, [$outlet_id])->row();
 
 										if ($rs000->outstanding > 0) {
 									            	
@@ -376,8 +368,8 @@ class Purchase extends REST_Controller
 		                                                            left join outlet_purchase_order_attachment opoa on opoa.id_po=opo.id
 																     where opo.doctype = 'PO' AND opo.reff_id = 0 and 
 														                ifnull(aopolf.step,0) = 0 AND opoa.prof_of_payment is null AND pm.payment_method = 'TRANSFER' 
-														                AND opo.outlet_id='".$outlet_id."'";
-			                                    $rscekBK = $this->m_model->execSQL($querycekBK)->row();
+														                AND opo.outlet_id=?";
+			                                    $rscekBK = $this->m_model->execSQL($querycekBK, [$outlet_id])->row();
 
 											if ($rscekBK->outstanding > 0) {
 										            	
@@ -386,34 +378,16 @@ class Purchase extends REST_Controller
 	 								            		$data = [];
 
 	                                        }else if ($rscekBK->outstanding == 0) {
-										            //    $query0000 = "SELECT * FROM payment_method where id='".$payment_method_id."'";
-					                                //    $rs0000 = $this->m_model->execSQL($query0000)->row();
-			                                                
-			                                        //        foreach ($field_data['detail'] as $list) {
-			                                        //        	if (!empty($list['campaign_id']) != 0){
-			                                        //        		 $is_campaign = true;
-			                                        //        		 break;
-			                                        //        	}else{
-			                                        //                 $is_campaign = false; 
-			                                        //        	}
-			                                        //        }
-
-													//if ($rs0000->payment_method != 'TRANSFER' and ($is_campaign == true or !empty($campaign_id_voucher) != 0) ) {
-
-			                                        //            $status = false;
-											        //    		$message = 'Mohon Maaf Promo Hanya Berlaku Pada Pembayaran Transfer Saja...'; 
-											        //    		$data = [];
-			                                        
-			                                        //}else{
 
 														if ((date('H:i') >= start_time_po()) and (date('H:i') <= end_time_po()))  { 
 												            
 												            $query1 = "INSERT INTO outlet_purchase_order 
 												                     (row_unix, doctype, basestock, outlet_id, id_user, payment_method_id, purchase_date, warehouse_id, campaign_id, discount_percent, case_discount, purchase_note, shipping_amount, reminder_id) VALUES
-												                     ('".$row_unix."', '".$doctype."', '".$basestock."', '".$outlet_id."', '".$user_id."', '".$payment_method_id."', '".$purchase_date."', '".$warehouse_id."', 
-												                      '".$campaign_id_voucher."', '".$discount_percent_voucher."', '".$case_discount_voucher."', '".$purchase_note."', '".$shipping_amount."', 
-												                      '".$reminder_id."')";   
-												            $this->m_model->execSQL($query1);
+												                         (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";   
+												            $this->m_model->execSQL($query1, [$row_unix, $doctype, $basestock, $outlet_id, $user_id, 
+												            	                               $payment_method_id, $purchase_date, $warehouse_id,$campaign_id_voucher,
+												            	                               $discount_percent_voucher,$case_discount_voucher,$purchase_note,$shipping_amount,
+												            	                               $reminder_id]);
 			                                                
 			                                                $query2 = "SELECT opo.id, opo.warehouse_id, m.tax_percent FROM outlet_purchase_order opo
 												                       LEFT JOIN outlet o on opo.outlet_id=o.id
@@ -454,8 +428,8 @@ class Purchase extends REST_Controller
 			                                                        $payment_amount +=  $total_price;
 
 			                                                        //=============================================================//
-																	$query3 = "SELECT * FROM product where id='".$product_id."'";   
-												            		$rs3 = $this->m_model->execSQL($query3)->row();
+																	$query3 = "SELECT * FROM product where id=?";   
+												            		$rs3 = $this->m_model->execSQL($query3, [$product_id])->row();
 			                                                        
 			                                                        $product_type = $rs3->product_type;
 
@@ -467,10 +441,10 @@ class Purchase extends REST_Controller
 
 													            	$query4 = "INSERT INTO outlet_purchase_order_item 
 												                              (po_id, purchase_date, outlet_id, doctype, basestock, product_id, bundling_qty, qty, qty_conv_cup, qty_conv_biang, qty_conv_bubuk, qty_conv_makanan, price, total_price, campaign_id, discount_percent, case_discount, purchase_note_item) VALUES
-												                              ('".$id."', '".$purchase_date."','".$outlet_id."', '".$doctype."', '".$basestock."', '".$product_id."', '".$bundling_qty."', '".$qty."', '".$qty_conv_cup."', '".$qty_conv_biang."', '".$qty_conv_bubuk."', '".$qty_conv_makanan."', '".$price."', 
-												                               '".$total_price."', 
-												                               '".$campaign_id."', '".$discount_percent."', '".$case_discount."', '".$purchase_note_item."')";  
-												                    $this->m_model->execSQL($query4);	
+												                               (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";  
+												                    $this->m_model->execSQL($query4, [$id, $purchase_date,$outlet_id, $doctype,$basestock,$product_id, $bundling_qty, 
+												                    	                              $qty, $qty_conv_cup, $qty_conv_biang, $qty_conv_bubuk, $qty_conv_makanan, $price, 
+												                                                      $total_price, $campaign_id, $discount_percent, $case_discount, $purchase_note_item]);	
 
 												                    //=======================update stock===========================//
 													                foreach ($rsCekStock->data as $listcs) {
@@ -480,13 +454,14 @@ class Purchase extends REST_Controller
                                                                             $Balance_last_in = date('Y-m-d H:i:s'); 
 
 	                                                                        $queryopsd = "DELETE FROM warehouse_product_stock
-	                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Warehouse = '".$warehouse_id."'";      
-													                        $this->m_model->execSQL($queryopsd);
+	                                                                                       WHERE ItemCode = ? and Warehouse = ?";      
+													                        $this->m_model->execSQL($queryopsd, [$listcs->product_id, $warehouse_id]);
 
 	                                                                        $queryops = "INSERT INTO warehouse_product_stock
 													                              (ItemCode, ItemName, Warehouse, Balance, Balance_last_in) VALUES
-													                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$warehouse_id."', '".$updateStock."', '".$Balance_last_in."')";   
-													                        $this->m_model->execSQL($queryops);
+													                              (?, ?, ?, ?, ?)";   
+													                        $this->m_model->execSQL($queryops,[$listcs->product_id, $listcs->product_name, $warehouse_id, $updateStock, 
+													                        	                               $Balance_last_in]);
                                                                        } 	
 																	}
                                                                     //=======================update stock===========================//
@@ -505,24 +480,25 @@ class Purchase extends REST_Controller
 												            $payment_amount_plus_tax = (($payment_amount + $tax_amount) - $discount_amount) + $shipping_amount;   
 												            $logical_number_invoice = 'PO-'.$this->num2alpha($warehouse_id).'-'.time();
 
-												            $query5 = "UPDATE outlet_purchase_order SET purchase_invoice='".$logical_number_invoice."',
-												                      tax_percent='".$tax_percent."', tax_amount='".$tax_amount."', discount_amount='".$discount_amount."', payment_amount='".$payment_amount."', payment_amount_plus_tax='".$payment_amount_plus_tax."'
-												                      WHERE id='".$id."'";   
-												            $this->m_model->execSQL($query5);
+												            $query5 = "UPDATE outlet_purchase_order SET purchase_invoice=?,
+												                      tax_percent=?, tax_amount=?, discount_amount=?, payment_amount=?, payment_amount_plus_tax=?						  
+												                      WHERE id=?";   
+												            $this->m_model->execSQL($query5, [$logical_number_invoice, $tax_percent, $tax_amount, $discount_amount, $payment_amount, 
+												            	                              $payment_amount_plus_tax, $id]);
 
 												           	$query6 = "INSERT INTO outlet_purchase_order_log 
 												                     (id) VALUES
-												                     ('".$id."')";   
-												            $this->m_model->execSQL($query6);
+												                     (?)";   
+												            $this->m_model->execSQL($query6, [$id]);
 			                                              
 												            $query7 = "INSERT INTO outlet_purchase_order_attachment 
 												                     (id_po) VALUES
-												                     ('".$id."')";   
-												            $this->m_model->execSQL($query7); 
+												                     (?)";   
+												            $this->m_model->execSQL($query7, [$id]); 
 						                                  
-						                                  	$query8 = "UPDATE outlet_purchase_order_log SET driver_category_id='".$driver_category_id."'
-												                        WHERE id='".$id."'";   
-												            $this->m_model->execSQL($query8);
+						                                  	$query8 = "UPDATE outlet_purchase_order_log SET driver_category_id=?
+												                        WHERE id=?";   
+												            $this->m_model->execSQL($query8, [$driver_category_id, $id]);
 
 						                                //kirim pesan email ke gudang wilayah//    
 						                                   // disabled dulu mempengaruhi lemot 18-02-2025 //
@@ -534,14 +510,14 @@ class Purchase extends REST_Controller
 											              from outlet_purchase_order opo
 											               left join outlet_purchase_order_item opoi on opoi.po_id=opo.id
 											               left join product p on opoi.product_id=p.id
-											              where opo.id = '$id'";
+											              where opo.id = ?";
 
-												        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+												        $rs_activity = $this->m_model->execSQL($queryLog1, [$id])->row();
 												        $activity = $rs_activity->activity;
 
 												        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-												                     ('".$user_id."', '".$id."', 'outlet_purchase_order', '".$purchase_date."', '".$activity."')";
-												                     $this->m_model->execSQL($queryLog2);
+												                     (?, ?, ?, ?, ?)";
+												                     $this->m_model->execSQL($queryLog2, [$user_id, $id, 'outlet_purchase_order', $purchase_date, $activity]);
 												       //=======================INSERT LOG=================================//
 
 									          	    	    $status = true;
@@ -554,10 +530,9 @@ class Purchase extends REST_Controller
 										            	              ];
 										            	}else{
 															$status = false;
-										            		$message ='This Failed, Input PO must time in 07:00 - 15:00';
+										            		$message ='This Failed, Input PO must time in "'.start_time_po().'" - "'.start_time_po().'"';
 										            		$data = [];
-										            	} 
-										            //}	
+										            	} 	
 										    }        	
 							            }	             
 	                                }
@@ -646,9 +621,9 @@ class Purchase extends REST_Controller
 						                join user_internal ui on w.warehouse_manager_id=ui.id
 						                /*join actor awp on wp.ac_sekertaris=awp.id*/
 						              WHERE 
-						              /*awp.step = 1 and*/ o.id='".$outlet_id."'";
+						              /*awp.step = 1 and*/ o.id=?";
 
-				          	$rs = $this->m_model->execSQL($query)->row();
+				          	$rs = $this->m_model->execSQL($query, [$outlet_id])->row();
                             
                             if (!empty($rs)) {
                                 $is_valid = true;
@@ -731,8 +706,8 @@ class Purchase extends REST_Controller
 							
 									$query00 = "SELECT opo.purchase_date 
 									                       FROM outlet_purchase_order opo
-									                       WHERE opo.id = '".$id."'";
-				                 	$rs00 = $this->m_model->execSQL($query00)->row();
+									                       WHERE opo.id = ?";
+				                 	$rs00 = $this->m_model->execSQL($query00, [$id])->row();
 
 				                 	$purchase_date = $rs00->purchase_date;
 
@@ -747,8 +722,8 @@ class Purchase extends REST_Controller
 
 										$query0 = "SELECT u.id 
 											           FROM user u 
-										               where u.id = '".$user_id."'";
-					                 	$rs0 = $this->m_model->execSQL($query0)->row();
+										               where u.id = ?";
+					                 	$rs0 = $this->m_model->execSQL($query0, [$user_id])->row();
 
 									if (empty($rs0)) {
 									            	
@@ -759,34 +734,14 @@ class Purchase extends REST_Controller
 
 									}else if (!empty($rs0)){
 
-						                //$query0000 = "SELECT * FROM payment_method where id='".$payment_method_id."'";
-		                                //$rs0000 = $this->m_model->execSQL($query0000)->row();
-
-		                                //    foreach ($field_data['detail'] as $list) {
-		                                //        	if (!empty($list['campaign_id']) != 0){
-		                                //        		 $is_campaign = true;
-		                                //        		 break;
-		                                //        	}else{
-		                                //                 $is_campaign = false; 
-		                                //        	}
-		                                //        }
-
-										//if ($rs0000->payment_method != 'TRANSFER' and ($is_campaign == true or !empty($campaign_id_voucher) != 0) ) {
-
-		                                //            $status = false;
-								        //    		$message = 'Mohon Maaf Promo Hanya Berlaku Pada Pembayaran Transfer Saja...'; 
-								        //    		$data = [];
-			                            
-			                            //}else{
-
 											if ((date('H:i') >= start_time_po()) and (date('H:i') <= end_time_po()))  {
 
 										            $query00 = "SELECT ifnull(opol.pending_act,0) as pending_act, ifnull(opoa.prof_of_payment,0) as prof_of_payment 
 										                        FROM outlet_purchase_order_log opol
 										                        LEFT JOIN outlet_purchase_order_attachment opoa on opol.id=opoa.id_po
-															     where opol.id = '".$id."'";   
+															     where opol.id = ?";   
 													
-													$rs00 = $this->m_model->execSQL($query00)->row();
+													$rs00 = $this->m_model->execSQL($query00, [$id])->row();
 
 											    if ($rs00->pending_act != 0 && $rs00->prof_of_payment != 0) {
 				                                
@@ -798,34 +753,34 @@ class Purchase extends REST_Controller
                                                             //==========================update stok=========================================//
 											    	        $queryt = "SELECT *
 											                           FROM outlet_purchase_order_item
-											                           WHERE po_id = '".$id."'";
-														    $rst = $this->m_model->execSQL($queryt)->result_array();
+											                           WHERE po_id = ?";
+														    $rst = $this->m_model->execSQL($queryt, [$id])->result_array();
 														          
 														        foreach ($rst as $list) {
                                                                	    
                                                                	    $q1 = "SELECT * FROM warehouse_product_stock
-												                           WHERE ItemCode = '".$list['product_id']."' and Warehouse = '".$warehouse_id."'";
-												                    $listcs = $this->m_model->execSQL($q1)->row();
+												                           WHERE ItemCode = ? and Warehouse = ?";
+												                    $listcs = $this->m_model->execSQL($q1, [$list['product_id'], $warehouse_id])->row();
 
                                                                	    $updateStock = ($listcs->Balance + $list['qty']);
                                                                     $Balance_last_in = date('Y-m-d H:i:s'); 
 
                                                                     $queryopsd = "DELETE FROM warehouse_product_stock
-                                                                                   WHERE ItemCode = '".$list['product_id']."' and Warehouse = '".$warehouse_id."'";      
-											                        $this->m_model->execSQL($queryopsd);
+                                                                                   WHERE ItemCode = ? and Warehouse = ?";      
+											                        $this->m_model->execSQL($queryopsd, [$list['product_id'], $warehouse_id]);
 
                                                                     $queryops = "INSERT INTO warehouse_product_stock
 											                              (ItemCode, ItemName, Warehouse, Balance, Balance_last_in) VALUES
-											                              ('".$list['product_id']."', '', '".$warehouse_id."', '".$updateStock."', '".$Balance_last_in."')";   
-											                        $this->m_model->execSQL($queryops);
+											                              (?, ?, ?, ?, ?)";   
+											                        $this->m_model->execSQL($queryops, [$list['product_id'], '', $warehouse_id, $updateStock, $Balance_last_in]);
                                                                 
                                                                 } 	
                                                             //=======================update stock===========================//
 
 													            
 												            $query1 = "DELETE FROM outlet_purchase_order_item   
-												                       WHERE `index` in (SELECT `index` FROM outlet_purchase_order_item WHERE po_id = '".$id."')";   
-												            $this->m_model->execSQL($query1);
+												                       WHERE `index` in (SELECT `index` FROM outlet_purchase_order_item WHERE po_id = ?)";   
+												            $this->m_model->execSQL($query1, [$id]);
 
 			                                                //==========================detail===================================//
 												          	if (!empty($field_data['detail'])){ 
@@ -856,8 +811,8 @@ class Purchase extends REST_Controller
 			                                                        $payment_amount +=  $total_price;
 
 																	//=============================================================//
-																	$query3 = "SELECT * FROM product where id='".$product_id."'";   
-												            		$rs3 = $this->m_model->execSQL($query3)->row();
+																	$query3 = "SELECT * FROM product where id=?";   
+												            		$rs3 = $this->m_model->execSQL($query3, [$product_id])->row();
 
 												            		$product_type = $rs3->product_type;
 
@@ -871,7 +826,9 @@ class Purchase extends REST_Controller
 											                                   (po_id, purchase_date, outlet_id, doctype, basestock, product_id, bundling_qty, qty, qty_conv_cup, qty_conv_biang, qty_conv_bubuk, qty_conv_makanan, price, total_price, purchase_note_item) VALUES
 											                                   ('".$id."', '".$purchase_date."', '".$outlet_id."', '".$doctype."', '".$basestock."', '".$product_id."', '".$bundling_qty."', '".$qty."', '".$qty_conv_cup."', '".$qty_conv_biang."', '".$qty_conv_bubuk."', '".$qty_conv_makanan."', '".$price."', 
 											                                    '".$total_price."', '".$purchase_note_item."')";   
-												                    $this->m_model->execSQL($query4);
+												                    $this->m_model->execSQL($query4, [$id, $purchase_date, $outlet_id, $doctype, $basestock, $product_id, $bundling_qty, 
+												                    	                              $qty, $qty_conv_cup, $qty_conv_biang, $qty_conv_bubuk, $qty_conv_makanan, $price, 
+											                                                          $total_price, $purchase_note_item]);
 
 												                    //=======================update stock===========================//
 													                foreach ($rsCekStock->data as $listcs) {
@@ -881,13 +838,14 @@ class Purchase extends REST_Controller
                                                                             $Balance_last_in = date('Y-m-d H:i:s'); 
 
 	                                                                        $queryopsd = "DELETE FROM warehouse_product_stock
-	                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Warehouse = '".$warehouse_id."'";      
-													                        $this->m_model->execSQL($queryopsd);
+	                                                                                       WHERE ItemCode = ? and Warehouse = ?";      
+													                        $this->m_model->execSQL($queryopsd, [$listcs->product_id, $warehouse_id]);
 
 	                                                                        $queryops = "INSERT INTO warehouse_product_stock
 													                              (ItemCode, ItemName, Warehouse, Balance, Balance_last_in) VALUES
 													                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$warehouse_id."', '".$updateStock."', '".$Balance_last_in."')";   
-													                        $this->m_model->execSQL($queryops);
+													                        $this->m_model->execSQL($queryops, [$listcs->product_id, $listcs->product_name, $warehouse_id, $updateStock, 
+													                        	                                $Balance_last_in]);
                                                                        } 	
 																	}
                                                                     //=======================update stock===========================//
@@ -899,8 +857,8 @@ class Purchase extends REST_Controller
 															$query5 = "SELECT opo.id, opo.warehouse_id, m.tax_percent FROM outlet_purchase_order opo
 												                       LEFT JOIN outlet o on opo.outlet_id=o.id
 												                       LEFT JOIN mitra m on o.id_mitra=m.id
-												                       WHERE opo.id = '".$id."'";   
-												            $rs5 = $this->m_model->execSQL($query5)->row();
+												                       WHERE opo.id = ?";   
+												            $rs5 = $this->m_model->execSQL($query5, [$id])->row();
 
 												            $tax_percent = $rs5->tax_percent;
 
@@ -914,26 +872,38 @@ class Purchase extends REST_Controller
 												            $payment_amount_plus_tax = (($payment_amount + $tax_amount) - $discount_amount) + $shipping_amount; 
 
 												            $query6 = "UPDATE outlet_purchase_order SET 
-												                      doctype='".$doctype."', basestock='".$basestock."', 
-												                      outlet_id='".$outlet_id."', id_user='".$user_id."', payment_method_id='".$payment_method_id."', 
-												                      purchase_date_edit='".$purchase_date_edit."',
-												                      warehouse_id='".$warehouse_id."',
-												                      campaign_id='".$campaign_id_voucher."',
-												                      discount_percent='".$discount_percent_voucher."',
-												                      case_discount='".$case_discount_voucher."', 
-												                      purchase_note='".$purchase_note."',
-												                      shipping_amount='".$shipping_amount."',  
-												                      payment_amount='".$payment_amount."', 
-												                      reminder_id='".$reminder_id."',
-												                      tax_percent='".$tax_percent."', tax_amount='".$tax_amount."', discount_amount='".$discount_amount."', 
-												                      payment_amount_plus_tax='".$payment_amount_plus_tax."'
-												                      WHERE id='".$id."'";   
-												            $this->m_model->execSQL($query6);
+												                      doctype=?, basestock=?, 
+												                      outlet_id=?, id_user=?, payment_method_id=?, 
+												                      purchase_date_edit=?,
+												                      warehouse_id=?,
+												                      campaign_id=?,
+												                      discount_percent=?,
+												                      case_discount=?, 
+												                      purchase_note=?,
+												                      shipping_amount=?,  
+												                      payment_amount=?, 
+												                      reminder_id=?,
+												                      tax_percent=?, tax_amount=?, discount_amount=?, 
+												                      payment_amount_plus_tax=?
+												                      WHERE id=?";   
+												            $this->m_model->execSQL($query6, [$doctype, $basestock, 
+																		                      $outlet_id, $user_id, $payment_method_id, 
+																		                      $purchase_date_edit,
+																		                      $warehouse_id,
+																		                      $campaign_id_voucher,
+																		                      $discount_percent_voucher,
+																		                      $case_discount_voucher, 
+																		                      $purchase_note,
+																		                      $shipping_amount,  
+																		                      $payment_amount, 
+																		                      $reminder_id,
+																		                      $tax_percent, $tax_amount, $discount_amount, 
+																		                      $payment_amount_plus_tax, $id]);
 
 												            $query7 = "UPDATE outlet_purchase_order_log SET 
-												                        driver_category_id='".$driver_category_id."'
-												                        WHERE id='".$id."'";   
-												            $this->m_model->execSQL($query7);
+												                        driver_category_id=?
+												                        WHERE id=?";   
+												            $this->m_model->execSQL($query7, [$driver_category_id, $id]);
 
 													        //kirim pesan email ke gudang wilayah//    
 							                                // disabled dulu mempengaruhi lemot 03-08-2025 //
@@ -945,14 +915,14 @@ class Purchase extends REST_Controller
 												              from outlet_purchase_order opo
 												               left join outlet_purchase_order_item opoi on opoi.po_id=opo.id
 												               left join product p on opoi.product_id=p.id
-												              where opo.id = '$id'";
+												              where opo.id = ?";
 
-													        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+													        $rs_activity = $this->m_model->execSQL($queryLog1, [$id])->row();
 													        $activity = $rs_activity->activity;
 
 													        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-													                     ('".$user_id."', '".$id."', 'outlet_purchase_order', '".$purchase_date_edit."', '".$activity."')";
-													                     $this->m_model->execSQL($queryLog2);
+													                     (?, ?, ?, ?, ?)";
+													                     $this->m_model->execSQL($queryLog2, [$user_id, $id, 'outlet_purchase_order', $purchase_date_edit, $activity]);
 													       //=======================INSERT LOG=================================//
 
 													        $status = true;
@@ -964,7 +934,7 @@ class Purchase extends REST_Controller
 
 							            	}else{
 												$status = false;
-							            		$message ='This Failed, Input PO must time in 07:00 - 15:00';
+							            		$message ='This Failed, Input PO must time in "'.start_time_po().'" - "'.start_time_po().'"';
 							            		$data = [];
 							            	}   				            	
 					            	    //}
@@ -1033,9 +1003,9 @@ class Purchase extends REST_Controller
                   join warehouse w on opo.warehouse_id=w.id
                   join user_internal ui on w.warehouse_manager_id=ui.id
 
-                 where opo.id = '".$id."'";
+                 where opo.id = ?";
     	
-    	$rs = $this->m_model->execSQL($query)->result_array();
+    	$rs = $this->m_model->execSQL($query, [$id])->result_array();
 		
 		if ($rs[0]['payment_method'] == 'COD') {
           	$body_views = 'v_invoice_po_cod_unpaid';
@@ -1103,12 +1073,12 @@ class Purchase extends REST_Controller
 					                    WHEN ui.dept = 7  AND pm.payment_method = 'TRANSFER' THEN ifnull(opol.pending_act,0) = 4 and ifnull(aopolf.step,0) != 2
 					                    WHEN ui.dept = 7  AND (pm.payment_method = 'COD' OR pm.payment_method = 'COD_TERM') /*AND ifnull(opoa.total_cash,0) > 0*/ THEN (ifnull(opol.pending_act,0) = 3 and ifnull(aopolf.step,0) != 2) or (ifnull(opol.pending_act,0) = 4 and ifnull(aopolf.step,0) != 2)
 					                  END 
-	 				    	           and opo.doctype='PO' and opol.id='".$po_id."' and 
+	 				    	           and opo.doctype='PO' and opol.id=? and 
 									  CASE
-                                            when ur.id=1 then u.id='".$user_id."'
-                                            when ur.id=2 then u.id='".$user_id."'
+                                            when ur.id=1 then u.id=?
+                                            when ur.id=2 then u.id=?
 									  END"; 
-		                 	$rs1 = $this->m_model->execSQL($query1)->row();
+		                 	$rs1 = $this->m_model->execSQL($query1, [$po_id, $user_id, $user_id])->row();
 
 			                if (empty($rs1)){
 			                 		$status  = false;
@@ -1120,9 +1090,9 @@ class Purchase extends REST_Controller
 			                
 					        }else {    	             
 
-						            $query2 = "UPDATE outlet_purchase_order_log SET pending_act = 5, po_received_date='".$po_received_date."', id_user_received='".$user_id."'
-						            		   WHERE id='".$po_id."'";   
-						            $this->m_model->execSQL($query2);
+						            $query2 = "UPDATE outlet_purchase_order_log SET pending_act = ?, po_received_date=?, id_user_received=?
+						            		   WHERE id=?";   
+						            $this->m_model->execSQL($query2, [5, $po_received_date, $user_id, $po_id]);
 						            
 						            //==========================update stok=========================================//
 							          $query0 = "SELECT opoi.outlet_id, opoi.product_id,            
@@ -1132,26 +1102,26 @@ class Purchase extends REST_Controller
 							                                       when opoi.qty_conv_makanan > 0 then opoi.qty_conv_makanan
 							                                       else 0 end as Qty
 							                    FROM outlet_purchase_order_item opoi 
-							                      WHERE opoi.po_id='$po_id'";
-							          $rs = $this->m_model->execSQL($query0)->result_array();
+							                      WHERE opoi.po_id=?";
+							          $rs = $this->m_model->execSQL($query0, [$po_id])->result_array();
 							          
 							          foreach ($rs as $list) {
 							              
 							            $q1 = "SELECT * FROM outlet_product_stock
-							                    WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$list['outlet_id']."'";
-							            $listcs = $this->m_model->execSQL($q1)->row();
+							                    WHERE ItemCode = ? and Outlet = ?";
+							            $listcs = $this->m_model->execSQL($q1, [$list['product_id'], $list['outlet_id']])->row();
 
 							            $updateStock = ($listcs->Balance + $list['Qty']);
 							            $Balance_last_in = date('Y-m-d H:i:s');
 
 							            $queryopsd = "DELETE FROM outlet_product_stock
-							                           WHERE ItemCode = '".$list['product_id']."' and Outlet = '".$list['outlet_id']."'";      
-							            $this->m_model->execSQL($queryopsd);
+							                           WHERE ItemCode = ? and Outlet = ?";      
+							            $this->m_model->execSQL($queryopsd, [$list['product_id'], $list['outlet_id']]);
 
 							            $queryops = "INSERT INTO outlet_product_stock 
 							                  (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
-							                  ('".$list['product_id']."', '', '".$list['outlet_id']."', '".$updateStock."', '".$Balance_last_in."')";
-							            $this->m_model->execSQL($queryops);      
+							                  (?, ?, ?, ?, ?)";
+							            $this->m_model->execSQL($queryops, [$list['product_id'], '', $list['outlet_id'], $updateStock, $Balance_last_in]);      
 							          
 							          } 
 							        //==========================update stok=========================================//
@@ -1162,14 +1132,14 @@ class Purchase extends REST_Controller
 						              from outlet_purchase_order opo
 						               left join outlet_purchase_order_item opoi on opoi.po_id=opo.id
 						               left join product p on opoi.product_id=p.id
-						              where opo.id = '$po_id'";
+						              where opo.id = ?";
 
-							        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+							        $rs_activity = $this->m_model->execSQL($queryLog1, [$po_id])->row();
 							        $activity = $rs_activity->activity;
 
 							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-							                     ('".$user_id."', '".$po_id."', 'outlet_purchase_order', '".$po_received_date."', '".$activity."')";
-							                     $this->m_model->execSQL($queryLog2);
+							                     (?, ?, ?, ?, ?)";
+							                     $this->m_model->execSQL($queryLog2, [$user_id, $po_id, 'outlet_purchase_order', $po_received_date, $activity]);
 							       //=======================INSERT LOG=================================//
 
 			          	    	    $status  = true;
@@ -1225,9 +1195,9 @@ class Purchase extends REST_Controller
 					    left join actor aopolf on opol.payment_verificator_id=aopolf.id
 					 where opo.doctype = 'PO' AND opo.reff_id = 0 and 
 					   ifnull(aopolf.step,0) = 0 AND pm.payment_method = 'COD_TERM' 
-					   AND opo.outlet_id = '".$outlet_id."'";
+					   AND opo.outlet_id = ?";
 
-          $rs = $this->m_model->execSQL($query)->result_array();
+          $rs = $this->m_model->execSQL($query, [$outlet_id])->result_array();
 
 	      if (!empty($rs)){  
 	        $result = [

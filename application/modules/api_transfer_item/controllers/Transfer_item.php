@@ -22,15 +22,7 @@ class Transfer_item extends REST_Controller
 			  ];
 			  $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
          }else if ($decodedToken['status'] == true){
-
-     		  $bearer_token = $this->input->get_request_header('Authorization');
-     		  $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-     		  $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+            if (empty(checkToken())) {
             	$data = [
 				    "status" => false,
 				    "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -119,8 +111,8 @@ class Transfer_item extends REST_Controller
 
 										$query0 = "SELECT id 
 										            FROM user 
-										            where role=1 AND id='".$CreatedEmployeeID."'";      
-					                 	$rs0 = $this->m_model->execSQL($query0)->row();
+										            where role=1 AND id=?";      
+					                 	$rs0 = $this->m_model->execSQL($query0, [$CreatedEmployeeID])->row();
 
 					            	if (empty($rs0)) {
 					            	
@@ -131,9 +123,9 @@ class Transfer_item extends REST_Controller
 							        	
 								        	$query00 = "SELECT it.* 
 											             FROM titemtransferoutlet it
-										                  where it.row_unix = '".$row_unix."'
-										                             and it.ID = (SELECT max(ID) as ID FROM titemtransferoutlet WHERE Doctype='".$DocType."' and Void=0)"; 
-						                 	$rs00 = $this->m_model->execSQL($query00)->row();
+										                  where it.row_unix = ?
+										                             and it.ID = (SELECT max(ID) as ID FROM titemtransferoutlet WHERE Doctype=? and Void=0)"; 
+						                 	$rs00 = $this->m_model->execSQL($query00, [$row_unix, $DocType])->row();
 
 										if (!empty($rs00)) {
 
@@ -145,21 +137,21 @@ class Transfer_item extends REST_Controller
 								           
 									           /* untuk $PeriodID dg Parameter Date tanggal input bukan tanggal edit*/
 									           /************************************************************/   
-									            $sqlPR = "SELECT ID FROM mperiod WHERE StartDate <= '$Date' AND EndDate >= '$Date'";
-									            $rsqlPR = $this->m_model->execSQL($sqlPR)->row();      
+									            $sqlPR = "SELECT ID FROM mperiod WHERE StartDate <= ? AND EndDate >= ?";
+									            $rsqlPR = $this->m_model->execSQL($sqlPR, [$Date, $Date])->row();      
 									      
 									            $PeriodID = $rsqlPR->ID;
 									           /**************************************************************/ 
 
 									            $query1 = "INSERT INTO titemtransferoutlet (row_unix, DocType, Number, No, PeriodID, Date, SrcWarehouseID, DstWarehouseID, Info, Notes, 
-									                       Void, CreatedEmployeeID, CreatedDate) VALUES ('$row_unix', '$DocType', '$NumberTemp','$NoTemp', '$PeriodID', '$Date', 
-									                        '$WarehouseSrc', '$WarehouseDst', '$Info', '$Notes', 
-									                        '$Void', '$CreatedEmployeeID', '$CreatedDate')";   
-									            $this->m_model->execSQL($query1);
+									                       Void, CreatedEmployeeID, CreatedDate) VALUES (?, ?, ?,?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";   
+									            $this->m_model->execSQL($query1, [$row_unix, $DocType, $NumberTemp, $NoTemp, $PeriodID, $Date, 
+															                        $WarehouseSrc, $WarehouseDst, $Info, $Notes, 
+															                        $Void, $CreatedEmployeeID, $CreatedDate]);
 													       
 										       /************************************************************/   
-									            $query2 = "SELECT MAX(ID) As maxIOID FROM titemtransferoutlet WHERE DocType='".$DocType."'";
-									            $rs2 = $this->m_model->execSQL($query2)->row();      
+									            $query2 = "SELECT MAX(ID) As maxIOID FROM titemtransferoutlet WHERE DocType=?";
+									            $rs2 = $this->m_model->execSQL($query2, [$DocType])->row();      
 									      
 									            $maxIOID = $rs2->maxIOID;
 									           /**************************************************************/			            
@@ -168,8 +160,8 @@ class Transfer_item extends REST_Controller
 										       /************************************************************/ 
 										            $sqlLC = "SELECT ifnull(max(No),0) as LastCount 
 										                       FROM titemtransferoutlet
-										                         where PeriodID = '$PeriodID' and  DocType = '".$DocType."'";
-										            $rsqlLC = $this->m_model->execSQL($sqlLC)->row();      
+										                         where PeriodID = ? and  DocType = ?";
+										            $rsqlLC = $this->m_model->execSQL($sqlLC, [$PeriodID, $DocType])->row();      
 										       // PeriodID harus dinamis ngikuti Date Now dg parameter $PeriodID    
 										            
 										              $lastCount = $rsqlLC->LastCount;
@@ -191,8 +183,8 @@ class Transfer_item extends REST_Controller
 										                  $Number = 'IO-TK-OT-'.$Thn.$Temp.$DocNo;
 										       /************************************************************/  
 
-									            $query3 = "UPDATE titemtransferoutlet SET Number='$Number', No='$DocNo', Settled=1 WHERE ID='$maxIOID'";   
-									            $this->m_model->execSQL($query3);
+									            $query3 = "UPDATE titemtransferoutlet SET Number=?, No=?, Settled=? WHERE ID=?";   
+									            $this->m_model->execSQL($query3, [$Number, $DocNo, 1, $maxIOID]);
 
 													          	if (!empty($field_data['detail'])){ 
 														            foreach ($field_data['detail'] as $list) {
@@ -202,8 +194,9 @@ class Transfer_item extends REST_Controller
 	                                                                    
 	                                                                    $query4 = "INSERT INTO titemtransferoutletdtl (DocID, Number, ItemID, Qty, QtyBase, DocType, No, PeriodID, Date,
 	                                                                                WarehouseID, BaseStock, Void) VALUES
-																	                  ('$maxIOID','$Number','$product_id','$qty','$qty', '$DocType', '$DocNo','$PeriodID', '$Date', '$WarehouseSrc', '$BaseStock', '$Void')";
-													                    $this->m_model->execSQL($query4);
+																	                  (?, ?, ?, ? ,?, ?, ?, ?, ?, ?, ?, ?)";
+													                    $this->m_model->execSQL($query4, [$maxIOID, $Number, $product_id, $qty, $qty, $DocType, $DocNo, $PeriodID, 
+													                    	                              $Date, $WarehouseSrc, $BaseStock, $Void]);
 														                
 															            //=======================update stock===========================//
 														                foreach ($rsCekStock->data as $listcs) {
@@ -213,13 +206,14 @@ class Transfer_item extends REST_Controller
 	                                                                            $Balance_last_in = date('Y-m-d H:i:s'); 
 
 		                                                                        $queryopsd = "DELETE FROM outlet_product_stock
-		                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$WarehouseSrc."'";      
-														                        $this->m_model->execSQL($queryopsd);
+		                                                                                       WHERE ItemCode = ? and Outlet = ?";      
+														                        $this->m_model->execSQL($queryopsd, [$listcs->product_id, $WarehouseSrc]);
 
 		                                                                        $queryops = "INSERT INTO outlet_product_stock 
 														                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
-														                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$WarehouseSrc."', '".$updateStock."', '".$Balance_last_in."')";   
-														                        $this->m_model->execSQL($queryops);
+														                              (?, ?, ?, ?, ?)";   
+														                        $this->m_model->execSQL($queryops, [$listcs->product_id, $listcs->product_name, 
+														                        	                               $WarehouseSrc, $updateStock, $Balance_last_in]);
 	                                                                       } 	
 																		}
 	                                                                    //=======================update stock===========================//
@@ -231,14 +225,14 @@ class Transfer_item extends REST_Controller
 											    $queryLog1 = "SELECT concat(concat('Transfer Item Add => | date: ',ito.Date,' / Number: ',ito.Number,' / Doctype: ',ito.Doctype),' ',group_concat('product_id: ',ifnull(itodtl.ItemID,0),' / qty: ',ifnull(itodtl.Qty,0))) as activity
 												              from titemtransferoutlet ito
 												               left join titemtransferoutletdtl itodtl on ito.ID=itodtl.DocID
-												              where ito.id = '$maxIOID'";
+												              where ito.id = ?";
 
-										        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+										        $rs_activity = $this->m_model->execSQL($queryLog1, [$maxIOID])->row();
 										        $activity = $rs_activity->activity;
 
 										        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-										                     ('".$CreatedEmployeeID."', '".$maxIOID."', 'titemtransferoutlet', '".$CreatedDate."', '".$activity."')";
-										                     $this->m_model->execSQL($queryLog2);
+										                     (?, ?, ?, ?, ?)";
+										                     $this->m_model->execSQL($queryLog2, [$CreatedEmployeeID, $maxIOID, 'titemtransferoutlet', $CreatedDate, $activity]);
 										       //=======================INSERT LOG=================================//
 
 						        			    $status = true;
@@ -313,27 +307,27 @@ class Transfer_item extends REST_Controller
 
 											$query00 = "SELECT it.* 
 											             FROM titemtransferoutlet it
-										                  where it.row_unix = '".$row_unix."'
-										                             and it.ID = (SELECT max(ID) as ID FROM titemtransferoutlet WHERE Doctype='".$DocType."' and Void=0)"; 
-						                 	$rs00 = $this->m_model->execSQL($query00)->row();
+										                  where it.row_unix = ?
+										                             and it.ID = (SELECT max(ID) as ID FROM titemtransferoutlet WHERE Doctype=? and Void=0)"; 
+						                 	$rs00 = $this->m_model->execSQL($query00, [$row_unix, $DocType])->row();
 
 							            if (empty($rs00)){
 								           
 								           /* untuk $PeriodID dg Parameter Date tanggal input bukan tanggal edit*/
 								           /************************************************************/   
-								            $sqlPR = "SELECT ID FROM mperiod WHERE StartDate <= '$Date' AND EndDate >= '$Date'";
-								            $rsqlPR = $this->m_model->execSQL($sqlPR)->row();      
+								            $sqlPR = "SELECT ID FROM mperiod WHERE StartDate <= ? AND EndDate >= ?";
+								            $rsqlPR = $this->m_model->execSQL($sqlPR, [$Date, $Date])->row();      
 								      
 								            $PeriodID = $rsqlPR->ID;
 								           /**************************************************************/ 
 
 								            $query1 = "INSERT INTO titemtransferoutlet (row_unix, DocType, Number, No, PeriodID, Date, ReffDocID, ReffDocNumber, 
-								                        ReffDocType, SrcWarehouseID, DstWarehouseID, Info, Notes, Void, CreatedEmployeeID, CreatedDate) VALUES ('$row_unix', '$DocType', '$NumberTemp','$NoTemp', '$PeriodID', '$Date', '$ReffDocID', '$ReffDocNumber', '$ReffDocType', '$WarehouseSrc', '$WarehouseDst', '$Info', '$Notes', '$Void', '$CreatedEmployeeID', '$CreatedDate')";   
-								            $this->m_model->execSQL($query1);
+								                        ReffDocType, SrcWarehouseID, DstWarehouseID, Info, Notes, Void, CreatedEmployeeID, CreatedDate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";   
+								            $this->m_model->execSQL($query1, [$row_unix, $DocType, $NumberTemp, $NoTemp, $PeriodID, $Date, $ReffDocID, $ReffDocNumber, $ReffDocType, $WarehouseSrc, $WarehouseDst, $Info, $Notes, $Void, $CreatedEmployeeID, $CreatedDate]);
 												       
 									       /************************************************************/   
-								            $query2 = "SELECT MAX(ID) As maxIIID FROM titemtransferoutlet WHERE DocType='".$DocType."'";
-								            $rs2 = $this->m_model->execSQL($query2)->row();      
+								            $query2 = "SELECT MAX(ID) As maxIIID FROM titemtransferoutlet WHERE DocType=?";
+								            $rs2 = $this->m_model->execSQL($query2, [$DocType])->row();      
 								      
 								            $maxIIID = $rs2->maxIIID;
 								           /**************************************************************/			            
@@ -342,8 +336,8 @@ class Transfer_item extends REST_Controller
 									       /************************************************************/ 
 									            $sqlLC = "SELECT ifnull(max(No),0) as LastCount 
 									                       FROM titemtransferoutlet
-									                         where PeriodID = '$PeriodID' and  DocType = '".$DocType."'";
-									            $rsqlLC = $this->m_model->execSQL($sqlLC)->row();      
+									                         where PeriodID = ? and  DocType = ?";
+									            $rsqlLC = $this->m_model->execSQL($sqlLC, [$PeriodID, $DocType])->row();      
 									       // PeriodID harus dinamis ngikuti Date Now dg parameter $PeriodID    
 									            
 									              $lastCount = $rsqlLC->LastCount;
@@ -365,8 +359,8 @@ class Transfer_item extends REST_Controller
 									                  $Number = 'II-TK-OT-'.$Thn.$Temp.$DocNo;
 									       /************************************************************/  
 
-								            $query3 = "UPDATE titemtransferoutlet SET Number='$Number', No='$DocNo' WHERE ID='$maxIIID'";   
-								            $this->m_model->execSQL($query3);
+								            $query3 = "UPDATE titemtransferoutlet SET Number=?, No=? WHERE ID=?";   
+								            $this->m_model->execSQL($query3, [$Number, $DocNo, $maxIIID]);
 
 												          	if (!empty($field_data['detail'])){ 
 													            foreach ($field_data['detail'] as $list) {
@@ -377,8 +371,9 @@ class Transfer_item extends REST_Controller
                                                                     $query4 = "INSERT INTO titemtransferoutletdtl (DocID, Number, ReffDocID, ReffDocNumber, ReffDocType, ItemID, 
                                                                                 Qty, QtyBase, DocType, No, PeriodID, Date,
                                                                                 WarehouseID, BaseStock, Void) VALUES
-																                  ('$maxIIID','$Number','$ReffDocID', '$ReffDocNumber', '$ReffDocType','$product_id','$qty','$qty', '$DocType', '$DocNo','$PeriodID', '$Date', '$WarehouseDst', '$BaseStock', '$Void')";
-												                    $this->m_model->execSQL($query4);
+																                  (?, ?, ?, ?, ?, ? , ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+												                    $this->m_model->execSQL($query4, [$maxIIID, $Number, $ReffDocID, $ReffDocNumber, $ReffDocType,$product_id,$qty,$qty, 
+												                    	                              $DocType, $DocNo,$PeriodID, $Date, $WarehouseDst, $BaseStock, $Void]);
                                                  
 												                    //=======================update stock===========================//
 													                foreach ($rsCekStock->data as $listcs) {
@@ -388,13 +383,13 @@ class Transfer_item extends REST_Controller
                                                                             $Balance_last_in = date('Y-m-d H:i:s'); 
 
 	                                                                        $queryopsd = "DELETE FROM outlet_product_stock
-	                                                                                       WHERE ItemCode = '".$listcs->product_id."' and Outlet = '".$WarehouseDst."'";      
-													                        $this->m_model->execSQL($queryopsd);
+	                                                                                       WHERE ItemCode = ? and Outlet = ?";      
+													                        $this->m_model->execSQL($queryopsd, [$listcs->product_id, $WarehouseDst]);
 
 	                                                                        $queryops = "INSERT INTO outlet_product_stock 
 													                              (ItemCode, ItemName, Outlet, Balance, Balance_last_in) VALUES
-													                              ('".$listcs->product_id."', '".$listcs->product_name."', '".$WarehouseDst."', '".$updateStock."', '".$Balance_last_in."')";   
-													                        $this->m_model->execSQL($queryops);
+													                              (?, ?, ?, ?, ?)";   
+													                        $this->m_model->execSQL($queryops, [$listcs->product_id, $listcs->product_name, $WarehouseDst, $updateStock, $Balance_last_in]);
                                                                        } 	
 																	}
                                                                     //=======================update stock===========================//
@@ -406,14 +401,14 @@ class Transfer_item extends REST_Controller
 											    $queryLog1 = "SELECT concat(concat('Transfer Item Add => | date: ',ito.Date,' / Number: ',ito.Number,' / Doctype: ',ito.Doctype),' ',group_concat('product_id: ',ifnull(itodtl.ItemID,0),' / qty: ',ifnull(itodtl.Qty,0))) as activity
 												              from titemtransferoutlet ito
 												               left join titemtransferoutletdtl itodtl on ito.ID=itodtl.DocID
-												              where ito.id = '$maxIIID'";
+												              where ito.id = ?";
 
-										        $rs_activity = $this->m_model->execSQL($queryLog1)->row();
+										        $rs_activity = $this->m_model->execSQL($queryLog1, [$maxIIID])->row();
 										        $activity = $rs_activity->activity;
 
 										        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-										                     ('".$CreatedEmployeeID."', '".$maxIIID."', 'titemtransferoutlet', '".$CreatedDate."', '".$activity."')";
-										                     $this->m_model->execSQL($queryLog2);
+										                     (?, ?, ?, ?, ?)";
+										                     $this->m_model->execSQL($queryLog2, [$CreatedEmployeeID, $maxIIID, 'titemtransferoutlet',$CreatedDate,$activity]);
 										       //=======================INSERT LOG=================================//	           	
 										}		           	         
 	}

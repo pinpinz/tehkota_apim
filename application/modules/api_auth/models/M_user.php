@@ -17,9 +17,9 @@ class M_user extends CI_Model
 		$sql = "select
 					*
 				from user_registeration ur 
-				where ur.email = '" . $email . "'";
+				where ur.email = ?";
 
-		$check_email = $this->db->query($sql)->result_array();
+		$check_email = $this->db->query($sql, [$email])->result_array();
 
 		if (count($check_email) > 0 && trim($check_email[0]['ac_deactivator']) == '') {
 			$result	= false;
@@ -83,7 +83,7 @@ class M_user extends CI_Model
 						left join outlet_employee oe on oe.id_user_employee = u.id
 		                left join outlet o on oe.id_outlet = o.id
 						join user_login urr on urr.id_user=u.id
-						where u.email = '" . $email . "' and device_id != '" . $device_id . "' and urr.device = 'apk' and
+						where u.email = ? and device_id != ? and urr.device = 'apk' and
 		                 CASE
 			               WHEN u.role != '1' THEN o.published = '1' 
 		                   ELSE u.role = u.role 
@@ -94,7 +94,7 @@ class M_user extends CI_Model
 				left join user_role u_role on u_role.id = u.`role`
 				left join outlet_employee oe on oe.id_user_employee = u.id
                 left join outlet o on oe.id_outlet = o.id
-				where u.email = '" . $email . "' and
+				where u.email = ? and
                  CASE
 	               WHEN u.role != '1' THEN o.published = '1' 
                    ELSE u.role = u.role 
@@ -102,7 +102,7 @@ class M_user extends CI_Model
 				ORDER by ur.id DESC 
 				limit 1";
 
-		$get_user_reg = $this->db->query($sql)->result_array();
+		$get_user_reg = $this->db->query($sql, [$email, $device_id, $email])->result_array();
 
 		if (count($get_user_reg) > 0) {
 			$result['is_user'] = true;
@@ -135,10 +135,10 @@ class M_user extends CI_Model
 		$sql = "select
 					ur.id id_reg, ur.ac_reject, ur.ac_deactivator, ur.keterangan, ur.email, ur.phone, ur.pass, u.id id_user, u_role.term role, u.ac_accept, u.first_name , u.lastname
 				from user_registeration ur 
-				join `user` u on u.id_user_registeration = ur.id AND ur.id = " . $id_reg . "
+				join `user` u on u.id_user_registeration = ur.id AND ur.id = ?
 				left join user_role u_role on u_role.id = u.`role`";
 
-		$get_user_reg = $this->db->query($sql)->result_array();
+		$get_user_reg = $this->db->query($sql, [$id_reg])->result_array();
 
 		if (count($get_user_reg) > 0) {
 			$result['is_user']		= true;
@@ -164,8 +164,8 @@ class M_user extends CI_Model
 	{
 		$sql = "SELECT device_name 
 		        FROM user_login 
-		        WHERE device = 'apk' and id_user='$id_user'";
-        $get_user_login = $this->db->query($sql)->result_array();
+		        WHERE device = ? and id_user=?";
+        $get_user_login = $this->db->query($sql, ['apk', $id_user])->result_array();
 
         return $get_user_login;
 	}
@@ -174,8 +174,8 @@ class M_user extends CI_Model
 	{
 		$sql = "SELECT token 
 		        FROM user_login 
-		        WHERE id_user='$id_user' and id = (select max(id) FROM user_login)";
-        $get_user_token = $this->db->query($sql)->row();
+		        WHERE id_user=? and id = (select max(id) FROM user_login)";
+        $get_user_token = $this->db->query($sql, [$id_user])->row();
 
         return $get_user_token;
 	}
@@ -207,8 +207,8 @@ class M_user extends CI_Model
 			//$query = "DELETE from user_login where device='$device' and id_user in (SELECT id from user where id='$id_user' and role=1)";
             //$this->db->query($query);
             
-            $query2 = "DELETE from user_login where device_id='$device_id' and id_user='$id_user'";
-            $this->db->query($query2);
+            $query2 = "DELETE from user_login where device_id=? and id_user=?";
+            $this->db->query($query2, [$device_id, $id_user]);
 			
 			$this->db->insert('user_login', array('id_user' => $id_user, 'token' => $token, 'is_login' => $is_login, 'device_id' => $device_id, 'device' => $device, 'device_name' => $device_name, 'timestamp' => $timestamp));
 
@@ -238,28 +238,28 @@ class M_user extends CI_Model
 			// $this->db->where('token', $token)->delete('user_login');
            
           if ($user_id == null || $user_id == ''){ 
-          	$q1 = "SELECT id_user from user_login where token='$token'";
-            $rs1 = $this->db->query($q1)->row();
+          	$q1 = "SELECT id_user from user_login where token=?";
+            $rs1 = $this->db->query($q1, [$token])->row();
             
             $user_id = $rs1->id_user; 
-            $q2 = "UPDATE user set last_logout='$timestamp' where parent_id='$user_id'";
-            $q3 = "UPDATE user set last_logout='$timestamp' where id='$user_id'";
+            $q2 = "UPDATE user set last_logout=? where parent_id=?";
+            $q3 = "UPDATE user set last_logout=? where id=?";
 
-            $query = "DELETE from user_login where token='$token'";
-            $this->db->query($query);
-            $this->db->query($q2);
-            $this->db->query($q3);
+            $query = "DELETE from user_login where token=?";
+            $this->db->query($query, [$token]);
+            $this->db->query($q2, [$timestamp, $user_id]);
+            $this->db->query($q3, [$timestamp, $user_id]);
 
           }else if ($user_id != ''){
-          	$query = "DELETE from user_login where id_user='$user_id'";
-          	$query2 = "DELETE from user_login where id_user in (SELECT id from user where parent_user_id='$user_id')";
-            $q2 = "UPDATE user set last_logout='$timestamp' where parent_id='$user_id'";
-            $q3 = "UPDATE user set last_logout='$timestamp' where id='$user_id'";
+          	$query = "DELETE from user_login where id_user=?";
+          	$query2 = "DELETE from user_login where id_user in (SELECT id from user where parent_user_id=?)";
+            $q2 = "UPDATE user set last_logout=? where parent_id=?";
+            $q3 = "UPDATE user set last_logout=? where id=?";
 
-            $this->db->query($query);
-            $this->db->query($query2);
-            $this->db->query($q2);
-            $this->db->query($q3);
+            $this->db->query($query, [$user_id]);
+            $this->db->query($query2, [$user_id]);
+            $this->db->query($q2, [$timestamp, $user_id]);
+            $this->db->query($q3, [$timestamp, $user_id]);
           }
 
 			$afftectedRows = $this->db->affected_rows();
@@ -276,168 +276,4 @@ class M_user extends CI_Model
 	}
   //=============================================== insert dan update token HERI =================================================================//
 
-	public function checkLoginInternal($username, $pass)
-	{
-		$result['is_user']	= false;
-		$result['is_valid']	= false;
-
-		$sql = "SELECT 
-					ui.id , ui.`user` , ui.pass , d.dept_name 
-				from user_internal ui 
-				join department d on d.id = ui.dept and ui.published = 1 and ui.`user` = '" . $username . "'";
-
-		$get_user_internal = $this->db->query($sql)->result_array();
-
-		if (count($get_user_internal)) {
-			$result['is_user']	= true;
-			if (password_verify($pass, $get_user_internal[0]['pass'])) {
-				$result['is_valid'] = true;
-				$result['data']		= $get_user_internal[0];
-			}
-		}
-
-		return $result;
-	}
-
-	public function isEmailExists($email)
-	{
-		$result['is_exists'] = false;
-
-		$sql = "select
-					ur.*, u.id id_user
-				from user_registeration ur
-				left join `user` u on u.id_user_registeration = ur.id 
-				where ur.email = '" . $email . "'";
-
-		$email_exist = $this->db->query($sql)->result_array();
-
-		if (count($email_exist) > 0) {
-			$result['is_exists']	= true;
-			$result['data'] 		= $email_exist[0];
-
-			//===================================hapus semua user aktif pada id yang sama by heri=========================//
-		        $sql2 = "delete from user_login 
-		                where id_user in (select distinct urr.id_user 
-										    from user_registeration ur 
-											left join `user` u on u.id_user_registeration = ur.id
-											left join user_role u_role on u_role.id = u.`role` 
-											join user_login urr on urr.id_user=u.id or urr.id_user=ur.id 
-											where ur.email = '" . $email . "')";
-						$this->db->query($sql2);					
-		    //===================================hapus semua user aktif pada id yang sama by heri=========================//
-		}
-
-		return $result;
-	}
-
-	public function update_pass($email, $new_pass)
-	{
-		$upd_pass = [
-			'pass' => password_hash($new_pass, PASSWORD_BCRYPT)
-		];
-
-		$is_user 		= $this->db->get_where('user', ['email' => $email])->result_array();
-		if (count($is_user) > 0) {
-			$result = $this->db->update('user', $upd_pass, array('email' => $email));
-		}
-
-		$is_user_reg	= $this->db->get_where('user_registeration', ['email' => $email])->result_array();
-		if (count($is_user_reg) > 0) {
-			$result = $this->db->update('user_registeration', $upd_pass, array('email' => $email));
-		}
-
-		return $result;
-	}
-
-	public function check_user_pass($id_user, $old_pass)
-	{
-		$result['is_exist'] = false;
-		$result['is_valid'] = false;
-
-		$sql = "select
-					*
-				from user u
-				where u.id = " . $id_user . "";
-
-		$get_data_user = $this->db->query($sql)->result_array();
-
-		if (count($get_data_user) > 0) {
-			$result['is_exist'] = true;
-
-			if (password_verify($old_pass, $get_data_user[0]['pass'])) {
-				$result['is_valid']		= true;
-				$result['data_user']	= $get_data_user[0];
-			}
-		}
-
-		return $result;
-	}
-
-	public function generateForgotCode($email)
-	{
-		$result['unique_code']	= generate_unique_code();
-		$result['is_valid']		= false;
-
-		$this->db->trans_start();
-		try {
-			$fp = array(
-				'email'   	=> $email,
-				'code'		=> $result['unique_code'],
-				'exp_date' 	=> date('Y-m-d H:i:s', strtotime(' +30 minutes ')),
-			);
-
-			$this->db->insert('forgot_pass', $fp);
-
-			$this->db->trans_commit();
-			$result['is_valid'] = true;
-		} catch (\Throwable $th) {
-			$this->db->trans_rollback();
-		}
-
-		return $result;
-	}
-
-	public function isValidCode($unique_code)
-	{
-		$result['is_valid'] = false;
-
-		$sql = "select
-					*
-				from forgot_pass fp
-				where fp.code = '" . $unique_code . "'
-				order by fp.id DESC 
-				limit 1";
-
-		$is_exist_code = $this->db->query($sql)->result_array();
-
-		if (count($is_exist_code) > 0) {
-			if (date('Y:m:d H:i:s') < date('Y:m:d H:i:s', strtotime($is_exist_code[0]['exp_date']))) {
-				$result['is_valid'] = true;
-				$result['email']	= $is_exist_code[0]['email'];
-			}
-		}
-
-		return $result;
-	}
-
-	public function cleanForgotPass($email)
-	{
-		$result = false;
-
-		$this->db->trans_start();
-		try {
-			$this->db->delete('forgot_pass', array('email' => $email));
-
-			$afftectedRows = $this->db->affected_rows();
-			$this->db->trans_commit();
-		} catch (\Throwable $th) {
-			$this->db->trans_rollback();
-		}
-
-		if ($afftectedRows > 0) {
-			$result = true;
-		}
-
-		return $result;
-	}
 }

@@ -22,15 +22,7 @@ class Employee extends REST_Controller
 			  ];
 			  $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
          }else if ($decodedToken['status'] == true){
-
-     		  $bearer_token = $this->input->get_request_header('Authorization');
-     		  $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-     		  $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+            if (empty(checkToken())) {
             	$data = [
 				    "status" => false,
 				    "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -67,8 +59,8 @@ class Employee extends REST_Controller
 		            if ($is_valid == true) {
 	 				    	$query1 = "SELECT u.id as user_id, u.parent_user_id, u.first_name, u.lastname, ur.term, ur.context FROM user u
 						                join user_role ur on u.role=ur.id 
-						                where u.role = 1 and u.id = '".$user_id."'"; 
-		                 	$rs1 = $this->m_model->execSQL($query1)->row();
+						                where u.role = 1 and u.id = ?"; 
+		                 	$rs1 = $this->m_model->execSQL($query1, [$user_id])->row();
 
 			                if (!empty($rs1)){
 			                 		$status  = false;
@@ -92,24 +84,24 @@ class Employee extends REST_Controller
 
 					        }else if ($role_id != 1) {    	             
 
-						            $query2 = "UPDATE user SET role = '".$role_id."'
-						            		   WHERE id='".$user_id."' and parent_user_id = '".$parent_user_id."'";   
-						            $this->m_model->execSQL($query2);
+						            $query2 = "UPDATE user SET role = ?
+						            		   WHERE id=? and parent_user_id = ?";   
+						            $this->m_model->execSQL($query2, [$role_id, $user_id, $parent_user_id]);
 						            
 						            $query3 = "SELECT u.id as user_id, u.parent_user_id, u.first_name, u.lastname, ur.term, ur.context, 
 						                       concat('".root_image()."', uma.foto_profil) as foto_profil 
 						            		  FROM user u
 						                       join user_role ur on u.role=ur.id
 						                       left join user_media_attachment uma on u.id=uma.user_id
-							                   WHERE u.id='".$user_id."' and u.parent_user_id = '".$parent_user_id."'";   
-							        $rs3 = $this->m_model->execSQL($query3)->row();
+							                   WHERE u.id=? and u.parent_user_id = ?";   
+							        $rs3 = $this->m_model->execSQL($query3, [$user_id, $parent_user_id])->row();
 
 							        $timestamp   = date('Y-m-d H:i:s');
 
 									//=======================INSERT LOG=================================// 
 							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-							                     ('".$parent_user_id."', '', 'user', '".$timestamp."', 'UBAH PERAN PEGAWAI')";
-							                     $this->m_model->execSQL($queryLog2);
+							                     (?, ?, ?, ?, ?)";
+							                     $this->m_model->execSQL($queryLog2, [$parent_user_id, '', 'user', $timestamp, 'UBAH PERAN PEGAWAI']);
 							        //=======================INSERT LOG=================================//
 						        
 			          	    	    $status  = true;
@@ -194,28 +186,28 @@ class Employee extends REST_Controller
 			    
 	          if ( move_uploaded_file($_FILES["file"]["tmp_name"], '../'.$root.$url_path.$id.'_1.'.$extension) ) {
 	              
-	              $query0 = "SELECT * FROM user_media_attachment WHERE user_id='".$id."'";
-	              $rs0 = $this->m_model->execSQL($query0)->row(); 
+	              $query0 = "SELECT * FROM user_media_attachment WHERE user_id=?";
+	              $rs0 = $this->m_model->execSQL($query0, [$id])->row(); 
 
 	             if (!empty($rs0)){   
 	         
-	             	 $query = "UPDATE user_media_attachment SET foto_profil='".$url_path.$id.'_1.'.$extension."' 
-	                        WHERE user_id='".$id."'";
-	              	 $this->m_model->execSQL($query);
+	             	 $query = "UPDATE user_media_attachment SET foto_profil=? 
+	                        WHERE user_id=?";
+	              	 $this->m_model->execSQL($query, [$url_path.$id.'_1.'.$extension, $id]);
              
                  }else{
                      
                      $query = "INSERT INTO user_media_attachment (user_id,foto_profil) values 
-                               ('".$id."','".$url_path.$id.'_1.'.$extension."')";
-	              	 $this->m_model->execSQL($query);
+                               (?, ?)";
+	              	 $this->m_model->execSQL($query, [$id, $url_path.$id.'_1.'.$extension]);
                  }
                     
                     $timestamp   = date('Y-m-d H:i:s');
 
 					//=======================INSERT LOG=================================// 
 			        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-			                     ('".$id."', '', 'user_media_attachment', '".$timestamp."', 'GANTI FOTO PROFIL')";
-			                     $this->m_model->execSQL($queryLog2);
+			                     (?, ?, ?, ?, ?)";
+			                     $this->m_model->execSQL($queryLog2, [$id, '', 'user_media_attachment', $timestamp, 'GANTI FOTO PROFIL']);
 			        //=======================INSERT LOG=================================//
 
 	               echo json_encode('Sukses Upload');
