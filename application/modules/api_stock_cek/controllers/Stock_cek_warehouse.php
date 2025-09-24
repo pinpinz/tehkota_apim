@@ -35,12 +35,18 @@ class Stock_cek_warehouse extends REST_Controller
 
 
   function fquerynya($method,$is_sall_only_promo,$is_additional,$date,$warehouse,$product,$product_category_id,$outlet,$search) {     
-    if ( isset($date) && isset($warehouse) ) {  
+    if ( isset($warehouse) ) {  
+      
+      $is_sall_only_promo    = isset($is_sall_only_promo) ? $is_sall_only_promo : '';
+      $is_additional         = isset($is_additional) ? $is_additional : '';
 
-      $lastDate = $date;
-      $cmbWarehouse = $warehouse;
-      $cmbitemID = $product;
-      $cmbitemcategoryID = $product_category_id;
+      $search                = isset($search) ? $search : '';
+      
+      $cmbWarehouse          = isset($warehouse) ? $warehouse : '';
+      $cmbitemID             = isset($product) ? $product : '';
+      $cmbitemcategoryID     = isset($product_category_id) ? $product_category_id : '';
+      
+      $outlet                = isset($outlet) ? $outlet : '';
 
       $query = "SELECT  
                   p.id, ifnull(p.parent_id,0) as parent_id, p.product_barcode, p.file_media_barcode, p.product_category_parent, p.product_category, p.product_unit, p.product_type,
@@ -60,9 +66,9 @@ class Stock_cek_warehouse extends REST_Controller
                     LEFT JOIN product_category pc on p.product_category = pc.id
                     LEFT JOIN product_media pm on pm.product_id = p.id 
                     
-                    LEFT JOIN warehouse_product_stock t on t.ItemCode = p.id and t.Warehouse = '$cmbWarehouse'
+                    LEFT JOIN warehouse_product_stock t on t.ItemCode = p.id and t.Warehouse = ?
                     
-                    left join outlet o on o.id = '$outlet'
+                    left join outlet o on o.id = ?
                     left join reg_districts rd on o.id_district=rd.id
                     left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
 
@@ -74,7 +80,7 @@ class Stock_cek_warehouse extends REST_Controller
                       AND (? = '' OR pc.id = ?)";                      
     
       
-          $result = $this->m_model->execSQL($query, [$is_additional, $is_additional, $is_additional,
+          $result = $this->m_model->execSQL($query, [$cmbWarehouse, $outlet, $is_additional, $is_additional, $is_additional,
                                                     $is_sall_only_promo, $is_sall_only_promo, $is_sall_only_promo,
                                                     $search, $search, $search,
                                                     $cmbitemID, $cmbitemID,

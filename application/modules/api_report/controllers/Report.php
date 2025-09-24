@@ -22,15 +22,7 @@ class Report extends REST_Controller
             ];
             $this->response($data, REST_Controller::HTTP_UNAUTHORIZED);
          }else if ($decodedToken['status'] == true){
-
-              $bearer_token = $this->input->get_request_header('Authorization');
-              $token = substr($bearer_token,(strpos($bearer_token, ' ', 0)+1),strlen($bearer_token));
-              $query = "SELECT * FROM user_login WHERE token='$token'";
-              $rs =  $this->m_model->execSQL($query)->row();
-
-              $query2 = "call sp_kill_all_sleep_connections";
-              $rs2 =  $this->m_model->execSQL($query2);
-            if (empty($rs)) {
+            if (empty(checkToken())) {
                 $data = [
                   "status" => false,
                   "message" => 'Token Failed Your is Logout, Please Login Again...',
@@ -89,31 +81,6 @@ class Report extends REST_Controller
       return $fnBuilder($grouped[0]);
   }
 
-
-    // function cekStockFirst_post($outlet)
-    // {
-    //   //ini untuk mengambil data array RAW
-    //   $myurl = base_url().'lookup/stock_cek/outlet?outlet='.$outlet.'&product=&product_category_id=';
-    //   $bearer_token = $this->input->get_request_header('Authorization');
-      
-    //   $ch = curl_init();
-    //   curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-    //     'Authorization: '.$bearer_token,
-    //     'accept: application/json',
-    //     'content-type: application/json',
-    //   ));
-    //   curl_setopt($ch, CURLOPT_URL, $myurl);
-    //   curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "GET");
-    //   curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    //   curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
-    //   curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-
-    //   $result = curl_exec($ch);
-    //   curl_close($ch);
-
-    //   return ($result);
-    // }
-
   //=========================================================ANDROID=======================================================//   
    function attedance_employee_get()
     {
@@ -134,11 +101,11 @@ class Report extends REST_Controller
                            join user u on a.user_id=u.id
                            join cash_reg cr on a.cash_register_id=cr.id
                            join outlet o on cr.outlet_id=o.id                              
-                   where u.role = '".$role."' and
-                         cr.outlet_id = '".$outlet."' and
-                         STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate'";                
+                   where u.role = ? and
+                         cr.outlet_id = ? and
+                         STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') <= ?";                
         
-        $rs =  $this->m_model->execSQL($query)->result_array();
+        $rs =  $this->m_model->execSQL($query, [$role, $outlet, $firstDate, $lastdate])->result_array();
         
         //$rsLoc = $this->getLocation($rs[0]['arrival_latitude'], $rs[0]['arrival_longitude']);  
         
@@ -211,15 +178,15 @@ class Report extends REST_Controller
                        left join product p on tti.product_id=p.id
                        left join user u on tto.refound_user_id=u.id
                        left join user uc on cr.open_by=uc.id
-                     where CASE 
-                              WHEN '$user_cashier_id' != '' or '$user_cashier_id' != null THEN cr.open_by = '$user_cashier_id'
-                              WHEN '$user_cashier_id' = '' or '$user_cashier_id' = null THEN cr.open_by = cr.open_by
-                           END
-                           AND
-                           tto.is_refound = 1 and
-                           cr.outlet_id = '".$outlet."' and
-                           STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate'";                
-        $rs =  $this->m_model->execSQL($query)->result_array();
+                     WHERE tto.is_refound = 1
+                      AND cr.outlet_id = ?
+                      AND tto.transaction_date >= ?
+                      AND tto.transaction_date <= ?
+                      AND (
+                          ? IS NULL OR ? = '' OR cr.open_by = ?
+                      )";                
+
+        $rs =  $this->m_model->execSQL($query, [$outlet, $firstDate, $lastDate, $user_cashier_id, $user_cashier_id, $user_cashier_id])->result_array();
         
       
       if (!empty($rs)){  
@@ -254,7 +221,7 @@ class Report extends REST_Controller
                                 join product_category pc on p.product_category=pc.id and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
                               where 
                                 tto.is_refound = 0 and
-                                tto.cash_register_id in (select id from cash_reg where outlet_id='$outlet' and ifnull(close_by,0) = 0)
+                                tto.cash_register_id in (select id from cash_reg where outlet_id=? and ifnull(close_by,0) = 0)
                                   
                             union all
                                 
@@ -263,7 +230,7 @@ class Report extends REST_Controller
                                 left join payment_method_mitra pmm on tto.payment_method=pmm.id
                               where 
                                 tto.is_refound = 0 and
-                                tto.cash_register_id in (select id from cash_reg where outlet_id='$outlet' and ifnull(close_by,0) = 0)
+                                tto.cash_register_id in (select id from cash_reg where outlet_id=? and ifnull(close_by,0) = 0)
                               group by pmm.id  
 
                             union all 
@@ -272,9 +239,10 @@ class Report extends REST_Controller
                                 from tenant_transaction_order tto
                               where 
                                 tto.is_refound = 0 and
-                                tto.cash_register_id in (select id from cash_reg where outlet_id='$outlet' and ifnull(close_by,0) = 0)
-                  ) as z";                
-        $data =  $this->m_model->execSQL($query)->result_array();
+                                tto.cash_register_id in (select id from cash_reg where outlet_id=? and ifnull(close_by,0) = 0)
+                  ) as z";         
+
+        $data =  $this->m_model->execSQL($query, [$outlet, $outlet, $outlet])->result_array();
         
         $rs = new stdClass();
 
@@ -333,6 +301,7 @@ class Report extends REST_Controller
        
        // $lastDate =  date("Y-m-d", strtotime('+1 day'));
        // $yearMonth = $year.'-'.$month;
+        $params = [];
 
         switch ($case) {
         case "terlaris":
@@ -362,10 +331,10 @@ class Report extends REST_Controller
                                join cash_reg cr on tto.cash_register_id=cr.id
                                JOIN outlet o on cr.outlet_id=o.id
                              where 
-                               STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
+                               STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= ? AND
                                /*SUDAH ADA FILTER VOID TRANSAKSI*/
                                tto.is_refound = 0 AND
-                               o.id = '$outlet'
+                               o.id = ?
                                group by p.id, o.id                                            
                                       
                           ) as x 
@@ -373,7 +342,10 @@ class Report extends REST_Controller
                         ) as y
                         Group by y.ItemCode, y.ItemName
                        order by y.Credit DESC
-                      LIMIT 5"; 
+                      LIMIT 5";
+
+            $params = [$firstDate, $lastdate, $outlet];
+
        break;
        case "akanhabis":
             $query = "/**************CASE AKANHABIS************/
@@ -403,7 +375,7 @@ class Report extends REST_Controller
                                 join outlet o on o.id=id.WarehouseID
                               where 
                                  id.Void = 0 AND
-                                 o.id = '$outlet'
+                                 o.id = ?
                               group by p.id, o.id
                                   
                           UNION ALL 
@@ -421,7 +393,7 @@ class Report extends REST_Controller
                               join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
                             where 
                                it.Void = 0 AND
-                               o.id = '$outlet'
+                               o.id = ?
                               group by p.id, o.id
 
                           UNION ALL
@@ -446,7 +418,7 @@ class Report extends REST_Controller
                               where 
                                  /*REVIEW YA..*/
                                  mao.submission_accepted = 1 AND
-                                 o.id = '$outlet'
+                                 o.id = ?
                               group by p.id, o.id
 
                            UNION ALL
@@ -474,7 +446,7 @@ class Report extends REST_Controller
                              where 
                                
                                aopol.step = 1 AND ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                               o.id = '$outlet'
+                               o.id = ?
                                group by p.id, o.id
                  
                            UNION ALL 
@@ -496,7 +468,7 @@ class Report extends REST_Controller
                              where 
                                /*SUDAH ADA FILTER VOID TRANSAKSI*/
                                tto.is_refound = 0 AND
-                               o.id = '$outlet'
+                               o.id = ?
                                group by p.id, o.id                                            
                                       
                           ) as x 
@@ -507,6 +479,9 @@ class Report extends REST_Controller
                       where qty != 0
                      order by z.qty ASC
                     LIMIT 5";      
+              
+              $params = [$outlet, $outlet, $outlet, $outlet, $outlet];
+                    
           break;
           case "habis":
             $query  = "/**************CASE HABIS************/
@@ -536,7 +511,7 @@ class Report extends REST_Controller
                                 join outlet o on o.id=id.WarehouseID
                               where 
                                  id.Void = 0 AND
-                                 o.id = '$outlet'
+                                 o.id = ?
                               group by p.id, o.id
       
                           UNION ALL 
@@ -554,7 +529,7 @@ class Report extends REST_Controller
                               join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
                             where 
                                it.Void = 0 AND
-                               o.id = '$outlet'
+                               o.id = ?
                               group by p.id, o.id
 
                           UNION ALL
@@ -579,7 +554,7 @@ class Report extends REST_Controller
                               where 
                                  /*REVIEW YA..*/
                                  mao.submission_accepted = 1 AND
-                                 o.id = '$outlet'
+                                 o.id = ?
                               group by p.id, o.id
 
                            UNION ALL
@@ -607,7 +582,7 @@ class Report extends REST_Controller
                              where 
                                
                                aopol.step = 1 AND ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                               o.id = '$outlet'
+                               o.id = ?
                                group by p.id, o.id
                  
                            UNION ALL 
@@ -629,7 +604,7 @@ class Report extends REST_Controller
                              where 
                                /*SUDAH ADA FILTER VOID TRANSAKSI*/
                                tto.is_refound = 0 AND
-                               o.id = '$outlet'
+                               o.id = ?
                                group by p.id, o.id                                            
                                       
                           ) as x 
@@ -639,6 +614,9 @@ class Report extends REST_Controller
                       ) as z   
                      where qty <= 0  
                      order by z.qty ASC"; 
+            
+            $params = [$outlet, $outlet, $outlet, $outlet, $outlet];
+                     
          break;  
          case "tidaklaku":
             $query  = "/**************CASE TIDAKLAKU************/
@@ -667,10 +645,10 @@ class Report extends REST_Controller
                                join cash_reg cr on tto.cash_register_id=cr.id
                                JOIN outlet o on cr.outlet_id=o.id
                              where 
-                               STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
+                               STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= ? AND
                                /*SUDAH ADA FILTER VOID TRANSAKSI*/
                                tto.is_refound = 0 AND
-                               o.id = '$outlet'
+                               o.id = ?
                                group by p.id, o.id                                            
                                       
                           ) as x 
@@ -679,10 +657,13 @@ class Report extends REST_Controller
                         Group by y.ItemCode, y.ItemName
                        order by y.Credit ASC
                       LIMIT 5"; 
+              
+              $params = [$firstDate, $lastDate, $outlet];
+                      
            break;
       }                    
        
-        $rs =  $this->m_model->execSQL($query)->result_array();
+        $rs =  $this->m_model->execSQL($query, $params)->result_array();
         
       
       if (!empty($rs)){  
@@ -710,6 +691,16 @@ class Report extends REST_Controller
         $firstDate = $this->input->get('firstdate').' 00:00:00';
         $lastDate = $this->input->get('lastdate').' 23:59:59';
 
+        $difference  = date_diff(date_create($firstDate), date_create($lastDate));
+        
+        $status = false;
+        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '' ) {
+           $status = true;
+        }else{
+           $status = false;
+        }
+
+      if ($status == true) {
         $query  = "SELECT id.ID as id, 0 as parent_id, id.ID as unix, o.id as outlet_id, o.outlet_address, id.Number as invoice, id.Date as invoice_date,
                       ( select sum(total_loss_all_item) as total_loss_all_item 
                           from (
@@ -733,10 +724,10 @@ class Report extends REST_Controller
                             join outlet o on id.WarehouseID=o.id
                             join reg_districts rd on o.id_district=rd.id
                             left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
-                           where id.Doctype ='DO' and o.id='".$outlet."' and id.Void = 0 and
+                           where id.Doctype ='DO' and o.id=? and id.Void = 0 and
                            CASE 
-                              WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= '$lastDate'
-                              WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                              WHEN ? != ''and ? != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= ? AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= ?
+                              WHEN ? = ''and ? = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
                            END
                           group by p.id, o.id, id.ID 
                          ) as z
@@ -750,10 +741,10 @@ class Report extends REST_Controller
                           join outlet o on id.WarehouseID=o.id
                           join reg_districts rd on o.id_district=rd.id
                           left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
-                         where id.Doctype ='DO' and o.id='".$outlet."' and id.Void = 0 and
+                         where id.Doctype ='DO' and o.id=? and id.Void = 0 and
                           CASE 
-                            WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= '$lastDate'
-                            WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                            WHEN ? != '' and ? != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= ? AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= ?
+                            WHEN ? = '' and ? = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
                           END
                         group by o.id, id.ID 
                     
@@ -794,15 +785,20 @@ class Report extends REST_Controller
                             join outlet o on id.WarehouseID=o.id
                             join reg_districts rd on o.id_district=rd.id
                             left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
-                           where id.Doctype ='DO' and o.id='".$outlet."' and id.Void = 0 and
+                           where id.Doctype ='DO' and o.id=? and id.Void = 0 and
                             CASE 
-                              WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= '$lastDate'
-                              WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                              WHEN ? != ''and ? != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= ? AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= ?
+                              WHEN ? = ''and ? = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
                             END
                           group by p.id, o.id, id.ID  
                     "; 
+           
+           $params = [ $outlet, $firstDate, $lastDate, $firstDate, $lastDate, $firstDate, $lastDate,
+                       $outlet, $firstDate, $lastDate, $firstDate, $lastDate, $firstDate, $lastDate,
+                       $outlet, $firstDate, $lastDate, $firstDate, $lastDate, $firstDate, $lastDate
+                     ];
 
-           $recordset =  $this->m_model->execSQL($query)->result_array();
+           $recordset =  $this->m_model->execSQL($query, $params)->result_array();
            $rs = $this->buildTree($recordset, 'parent_id', 'id');  
            
            //$rs = $this->getDetail($recordset);
@@ -811,7 +807,8 @@ class Report extends REST_Controller
              'total_loss_all_item' => $recordset[0]['total_loss_all_item'],
              'details'             => $rs, 
            ];
-      
+    }
+
       if (!empty($rs)){  
           $result = [
              'status'  => true,
@@ -837,6 +834,16 @@ class Report extends REST_Controller
         $firstDate = $this->input->get('firstdate').' 00:00:00';
         $lastDate = $this->input->get('lastdate').' 23:59:59';
 
+        $difference  = date_diff(date_create($firstDate), date_create($lastDate));
+        
+        $status = false;
+        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '' ) {
+           $status = true;
+        }else{
+           $status = false;
+        }
+
+      if ($status == true) { 
         $query  = "SELECT id.ID as id, 0 as parent_id, id.ID as unix, o.id as outlet_id, o.outlet_address, id.Number as invoice, id.Date as invoice_date,
                       ( select sum(total_loss_all_item) as total_loss_all_item 
                           from (
@@ -860,10 +867,10 @@ class Report extends REST_Controller
                             join outlet o on id.WarehouseID=o.id
                             join reg_districts rd on o.id_district=rd.id
                             left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
-                           where id.Doctype ='DI' and o.id='".$outlet."' and id.Void = 0 and
+                           where id.Doctype ='DI' and o.id=? and id.Void = 0 and
                            CASE 
-                              WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= '$lastDate'
-                              WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                              WHEN ? != ''and ? != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= ? AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= ?
+                              WHEN ? = ''and ? = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
                            END
                           group by p.id, o.id, id.ID 
                          ) as z
@@ -877,10 +884,10 @@ class Report extends REST_Controller
                           join outlet o on id.WarehouseID=o.id
                           join reg_districts rd on o.id_district=rd.id
                           left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
-                         where id.Doctype ='DI' and o.id='".$outlet."' and id.Void = 0 and
+                         where id.Doctype ='DI' and o.id=? and id.Void = 0 and
                           CASE 
-                            WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= '$lastDate'
-                            WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                            WHEN ? != ''and ? != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= ? AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= ?
+                            WHEN ? = ''and ? = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
                           END
                         group by o.id, id.ID 
                     
@@ -921,15 +928,20 @@ class Report extends REST_Controller
                             join outlet o on id.WarehouseID=o.id
                             join reg_districts rd on o.id_district=rd.id
                             left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
-                           where id.Doctype ='DI' and o.id='".$outlet."' and id.Void = 0 and
+                           where id.Doctype ='DI' and o.id=? and id.Void = 0 and
                             CASE 
-                              WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= '$lastDate'
-                              WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                              WHEN ? != ''and ? != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= ? AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= ?
+                              WHEN ? = ''and ? = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
                             END
                           group by p.id, o.id, id.ID  
                     "; 
+           
+           $params = [ $outlet, $firstDate, $lastDate, $firstDate, $lastDate, $firstDate, $lastDate,
+                       $outlet, $firstDate, $lastDate, $firstDate, $lastDate, $firstDate, $lastDate,
+                       $outlet, $firstDate, $lastDate, $firstDate, $lastDate, $firstDate, $lastDate
+                     ];
 
-           $recordset =  $this->m_model->execSQL($query)->result_array();
+           $recordset =  $this->m_model->execSQL($query, $params)->result_array();
            $rs = $this->buildTree($recordset, 'parent_id', 'id');  
            //$rs = $this->getDetail($recordset); 
 
@@ -937,7 +949,8 @@ class Report extends REST_Controller
              'total_loss_all_item' => $recordset[0]['total_loss_all_item'],
              'details'             => $rs, 
            ];       
-      
+    }
+
       if (!empty($rs)){  
           $result = [
              'status'  => true,
@@ -971,7 +984,7 @@ class Report extends REST_Controller
                            JOIN outlet o on opo.outlet_id=o.id
                            left join actor aopolf on opol.payment_verificator_id=aopolf.id
                           where 
-                           o.id = '$outlet' and opo.doctype = 'PO' and ifnull(opol.pending_act,0) != 6 and ifnull(aopolf.step,0) = 0               
+                           o.id = ? and opo.doctype = 'PO' and ifnull(opol.pending_act,0) != 6 and ifnull(aopolf.step,0) = 0               
                         ) as total_payment_amount
 
                       FROM outlet_purchase_order opo
@@ -980,10 +993,10 @@ class Report extends REST_Controller
                        join payment_method pm on opo.payment_method_id=pm.id
                        left join actor aopolf on opol.payment_verificator_id=aopolf.id
                     where 
-                        o.id = '$outlet' and opo.doctype = 'PO' and ifnull(opol.pending_act,0) != 6 and ifnull(aopolf.step,0) = 0     
+                        o.id = ? and opo.doctype = 'PO' and ifnull(opol.pending_act,0) != 6 and ifnull(aopolf.step,0) = 0     
                 ORDER by opo.purchase_date DESC";
 
-        $rs =  $this->m_model->execSQL($query)->result_array();
+        $rs =  $this->m_model->execSQL($query, [$outlet, $outlet])->result_array();
         
       
       if (!empty($rs)){  
@@ -1032,56 +1045,52 @@ class Report extends REST_Controller
 
               $query = "/*-- pendapatan --*/
 
-                    SELECT 
-                        tto.shipment, tto.invoice_num as invoice, tto.transaction_date as date, tto.payment_amount_plus_tax as payment_amount,      
-                            (select 
-                              sum(payment_amount_plus_tax)
-                                
-                              FROM tenant_transaction_order tto
-                               join cash_reg cr on tto.cash_register_id=cr.id
-                               JOIN outlet o on cr.outlet_id=o.id
-                              where 
-                             CASE 
-                                 WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                                 WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                             END
-                             AND  
-                               tto.is_refound = 0 AND
-                               o.id = '$outlet' AND
-                               CASE 
-                                  WHEN '$user_cashier_id' != '' or '$user_cashier_id' != null THEN cr.open_by = '$user_cashier_id'
-                                  WHEN '$user_cashier_id' = '' or '$user_cashier_id' = null THEN cr.open_by = cr.open_by
-                               END
-                               AND
-                               CASE 
-                                  WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                                  WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                               END      
-                            ) as total_payment_amount
+                         SELECT 
+                          tto.shipment, 
+                          tto.invoice_num AS invoice, 
+                          tto.transaction_date AS date, 
+                          tto.payment_amount_plus_tax AS payment_amount,      
+                          (
+                              SELECT SUM(payment_amount_plus_tax)
+                              FROM tenant_transaction_order tto2
+                              JOIN cash_reg cr2 ON tto2.cash_register_id = cr2.id
+                              JOIN outlet o2 ON cr2.outlet_id = o2.id
+                              WHERE tto2.is_refound = 0
+                                AND o2.id = ?
+                                AND (? IS NULL OR ? = '' OR cr2.open_by = ?)
+                                AND (? IS NULL OR ? = '' OR tto2.shipment = ?)
+                                AND (
+                                    (? IS NULL OR ? = '') OR 
+                                    (tto2.transaction_date >= ? AND tto2.transaction_date <= ?)
+                                )
+                          ) AS total_payment_amount
+                      FROM tenant_transaction_order tto
+                      JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                      JOIN outlet o ON cr.outlet_id = o.id
+                      WHERE tto.is_refound = 0
+                        AND o.id = ?
+                        AND (? IS NULL OR ? = '' OR cr.open_by = ?)
+                        AND (? IS NULL OR ? = '' OR tto.shipment = ?)
+                        AND (
+                            (? IS NULL OR ? = '') OR 
+                            (tto.transaction_date >= ? AND tto.transaction_date <= ?)
+                        )
+                      ORDER BY tto.transaction_date DESC
+                  ";
+              
+              $params = [
+                          // Subquery
+                          $outlet, $user_cashier_id, $user_cashier_id, $user_cashier_id,
+                          $shipment, $shipment, $shipment,
+                          $firstDate, $lastDate, $firstDate, $lastDate,
+                          
+                          // Main query
+                          $outlet, $user_cashier_id, $user_cashier_id, $user_cashier_id,
+                          $shipment, $shipment, $shipment,
+                          $firstDate, $lastDate, $firstDate, $lastDate
+                        ];
 
-                          FROM tenant_transaction_order tto
-                           join cash_reg cr on tto.cash_register_id=cr.id
-                           JOIN outlet o on cr.outlet_id=o.id
-                         where 
-                          CASE 
-                             WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                             WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                          END
-                          AND  
-                           tto.is_refound = 0 AND
-                           o.id = '$outlet' AND
-                           CASE 
-                              WHEN '$user_cashier_id' != '' or '$user_cashier_id' != null THEN cr.open_by = '$user_cashier_id'
-                              WHEN '$user_cashier_id' = '' or '$user_cashier_id' = null THEN cr.open_by = cr.open_by
-                           END
-                           AND
-                           CASE 
-                              WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                              WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                           END 
-                    ORDER by tto.transaction_date DESC";
-
-              $rs =  $this->m_model->execSQL($query)->result_array();               
+              $rs =  $this->m_model->execSQL($query, $params)->result_array();               
 
           break;
           case "pendapatan_detail": 
@@ -1118,23 +1127,15 @@ class Report extends REST_Controller
                                        join reg_districts rd on o.id_district=rd.id
                                        left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
                                      
-                                     where 
-                                     (
-                                      ('$firstDate' != '' AND '$lastDate' != '' 
-                                          AND tto.transaction_date >= '$firstDate' 
-                                          AND tto.transaction_date <= '$lastDate'
-                                      )
-                                      OR 
-                                      ('$firstDate' = '' AND '$lastDate' = '' 
-                                          AND tto.transaction_date <= NOW()
-                                      )
-                                     )
-                                   AND  
-                                     o.id in (".$outlet.") AND
-                                     ('$user_cashier_id' IS NULL OR '$user_cashier_id' = '' OR cr.open_by = '$user_cashier_id') 
-                                     AND
-                                     ('$shipment' IS NULL OR '$shipment' = '' OR tto.shipment = '$shipment') 
-                                     order by o.id asc"; 
+                                     WHERE 
+                                            (
+                                                (? != '' AND ? != '' AND tto.transaction_date >= ? AND tto.transaction_date <= ?)
+                                                OR
+                                                (? = '' AND ? = '' AND tto.transaction_date <= NOW())
+                                            )
+                                        AND o.id IN (?)
+                                        AND (? IS NULL OR ? = '' OR cr.open_by = ?)
+                                        AND (? IS NULL OR ? = '' OR tto.shipment = ?) "; 
                             
 
                               $sql2 ="select
@@ -1174,23 +1175,30 @@ class Report extends REST_Controller
                                           AND (vpcpa.product_category = p.product_category OR vpcpa.product_id = p.id)
                                   WHERE 
                                       id.DocType IN ('DI','DO')
-                                      AND o.id IN (".$outlet.")
+                                      AND o.id IN (?)
                                       AND id.Void = 0
                                       AND (
-                                          ('$firstDate' != '' AND '$lastDate' != '' 
-                                              AND id.date >= '$firstDate' 
-                                              AND id.date <= '$lastDate'
-                                          )
-                                          OR 
-                                          ('$firstDate' = '' AND '$lastDate' = '' 
-                                              AND id.date <= NOW()
-                                          )
+                                          (? != '' AND ? != '' AND id.date >= ? AND id.date <= ?)
+                                          OR
+                                          (? = '' AND ? = '' AND id.date <= NOW())
                                       )
                                   GROUP BY 
-                                      p.id, o.id, id.ID, id.DocType";      
+                                      p.id, o.id, id.ID, id.DocType";        
 
-                            $rows1 = $this->m_model->execSQL($sql1)->result_array();
-                            $rows2 = $this->m_model->execSQL($sql2)->result_array();
+                            $params1 = [
+                                      $firstDate, $lastDate, $firstDate, $lastDate,
+                                      $firstDate, $lastDate, $outlet,
+                                      $user_cashier_id, $user_cashier_id, $user_cashier_id,
+                                      $shipment, $shipment, $shipment
+                                  ];
+
+                            $params2 = [
+                                     $outlet, $firstDate, $lastDate, $firstDate, $lastDate,
+                                     $firstDate, $lastDate
+                                  ];    
+
+                            $rows1 = $this->m_model->execSQL($sql1, $params1)->result_array();
+                            $rows2 = $this->m_model->execSQL($sql2, $params2)->result_array();
 
 
          //===================================================================================================================//
@@ -1360,26 +1368,30 @@ class Report extends REST_Controller
                                      JOIN outlet o on cr.outlet_id=o.id
                                      JOIN payment_method_mitra pmm on tto.payment_method=pmm.id
                                            
-                                           where 
-                                           (
-                                            ('$firstDate' != '' AND '$lastDate' != '' 
-                                                AND tto.transaction_date >= '$firstDate' 
-                                                AND tto.transaction_date <= '$lastDate'
-                                            )
-                                            OR 
-                                            ('$firstDate' = '' AND '$lastDate' = '' 
-                                                AND tto.transaction_date <= NOW()
-                                            )
-                                           )
-                                         AND 
-                                          tto.is_refound = 0 AND 
-                                           o.id in (".$outlet.") AND
-                                           ('$user_cashier_id' IS NULL OR '$user_cashier_id' = '' OR cr.open_by = '$user_cashier_id') 
-                                           AND
-                                           ('$shipment' IS NULL OR '$shipment' = '' OR tto.shipment = '$shipment') 
-                                           order by o.id asc"; 
+                                    WHERE tto.is_refound = 0
+                                        AND o.id IN (?)
+                                        AND (? IS NULL OR ? = '' OR cr.open_by = ?)
+                                        AND (? IS NULL OR ? = '' OR tto.shipment = ?)
+                                        AND (
+                                            (? IS NOT NULL AND ? != '' AND tto.transaction_date >= ? AND tto.transaction_date <= ?)
+                                            OR (? IS NULL OR ? = '')
+                                        )
+                                      ORDER BY o.id ASC
+                                      ";
+                          
+                          $params3 = [
+                                      $outlet,
+                                      // filter cashier
+                                      $user_cashier_id, $user_cashier_id, $user_cashier_id,
+                                      // filter shipment
+                                      $shipment, $shipment, $shipment,
+                                      // tanggal range
+                                      $firstDate, $lastDate, $firstDate, $lastDate,
+                                      // fallback tanggal kosong
+                                      $firstDate, $lastDate
+                                  ];
 
-                          $rows = $this->m_model->execSQL($query2)->result_array();
+                          $rows = $this->m_model->execSQL($query2, $params3)->result_array();
                             
                           
         //===================================================================================================================//
@@ -1480,240 +1492,201 @@ class Report extends REST_Controller
           break;                
           case "product":
               
-              $query = "SELECT p.id as product_id, p.product_category as product_category_id, 
-                        concat(p.name,' ',tti.case_discount,' ', case when tti.discount_percent = 0 then ' ' else concat(tti.discount_percent,'%') end) as product_name, 
-                        tti.case_discount, tti.discount_percent,
-                        sum(tti.quantity) total_qty_sold, sum(case
-                                                               when tti.bundling_qty = 0 then (tti.price * tti.quantity)
-                                                               when tti.bundling_qty > 0 then (tti.price * tti.bundling_qty)
-                                                              end) as total_payment_amount
-                        
-                        FROM tenant_transaction_order tto
-                         join tenant_transaction_item tti on tto.id=tti.id
-                         join cash_reg cr on tto.cash_register_id=cr.id
-                         JOIN outlet o on cr.outlet_id=o.id
-                         join product p on tti.product_id=p.id
-                         join product_category pc on p.product_category=pc.id and pc.non_stock=0 /*and pc.product_category_name not like '%Cup%'*/
-                        where 
-                         CASE 
-                             WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                             WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                         END
-                         AND    
-                         tto.is_refound = 0 AND
-                         o.id = '$outlet' AND
-                        CASE 
-                             WHEN '$user_cashier_id' != '' or '$user_cashier_id' != null THEN cr.open_by = '$user_cashier_id'
-                             WHEN '$user_cashier_id' = '' or '$user_cashier_id' = null THEN cr.open_by = cr.open_by
-                        END
-                        AND
-                         CASE 
-                            WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                            WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                         END 
-                        AND    
-                        CASE 
-                         WHEN '$product' != '' and '$product_category' = '' THEN p.id = '$product'
-                         WHEN '$product' = '' and '$product_category' != '' THEN p.product_category = '$product_category'
-                         WHEN '$product' = '' and '$product_category' = '' THEN p.id=p.id and p.product_category=p.product_category
-                         WHEN '$product' != '' and '$product_category' != '' THEN p.id = '$product' and p.product_category = '$product_category'
-                        END
-                         group by p.id, p.product_category, p.name, tti.case_discount, tti.discount_percent
-                         order by tti.index";
+              $query = "SELECT 
+                          p.id AS product_id,
+                          p.product_category AS product_category_id,
+                          CONCAT(p.name, ' ', tti.case_discount, ' ', CASE WHEN tti.discount_percent = 0 THEN ' ' ELSE CONCAT(tti.discount_percent, '%') END) AS product_name,
+                          tti.case_discount,
+                          tti.discount_percent,
+                          SUM(tti.quantity) AS total_qty_sold,
+                          SUM(
+                              CASE
+                                  WHEN tti.bundling_qty = 0 THEN (tti.price * tti.quantity)
+                                  ELSE (tti.price * tti.bundling_qty)
+                              END
+                          ) AS total_payment_amount
+                      FROM tenant_transaction_order tto
+                      JOIN tenant_transaction_item tti ON tto.id = tti.id
+                      JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                      JOIN outlet o ON cr.outlet_id = o.id
+                      JOIN product p ON tti.product_id = p.id
+                      JOIN product_category pc ON p.product_category = pc.id AND pc.non_stock = 0
+                      WHERE tto.is_refound = 0
+                        AND o.id = ?
+                        AND (? IS NULL OR ? = '' OR cr.open_by = ?)
+                        AND (? IS NULL OR ? = '' OR tto.shipment = ?)
+                        AND (
+                            (? != '' AND ? = '' AND p.id = ?)
+                            OR (? = '' AND ? != '' AND p.product_category = ?)
+                            OR (? = '' AND ? = '' )
+                            OR (? != '' AND ? != '' AND p.id = ? AND p.product_category = ?)
+                        )
+                        AND (
+                            (? IS NOT NULL AND ? != '' AND tto.transaction_date >= ? AND tto.transaction_date <= ?)
+                            OR (? IS NULL OR ? = '')
+                        )
+                      GROUP BY p.id, p.product_category, p.name, tti.case_discount, tti.discount_percent
+                      ORDER BY tti.index
+                      ";
+
+                      // Binding parameters
+              $params = [
+                          $outlet,
+                          $user_cashier_id, $user_cashier_id, $user_cashier_id, // cashier
+                          $shipment, $shipment, $shipment, // shipment
+                          $product, $product_category, $product, // product/category conditions
+                          $product, $product_category, $product_category,
+                          $product, $product_category, $product, $product_category,
+                          $firstDate, $lastDate, $firstDate, $lastDate, // transaction_date range
+                          $firstDate, $lastDate
+                      ];
+
               
-              $rs =  $this->m_model->execSQL($query)->result_array(); 
+              $rs =  $this->m_model->execSQL($query, $params)->result_array(); 
           
           break;
           case "category":
 
-              $query = "SELECT p.product_category as product_category_id, pc.product_category_name,   
-                        sum(tti.quantity) total_qty_sold, sum(case
-                                                               when tti.bundling_qty = 0 then (tti.price * tti.quantity)
-                                                               when tti.bundling_qty > 0 then (tti.price * tti.bundling_qty)
-                                                              end) as total_payment_amount
-                        
-                        FROM tenant_transaction_order tto
-                         join tenant_transaction_item tti on tto.id=tti.id
-                         join cash_reg cr on tto.cash_register_id=cr.id
-                         JOIN outlet o on cr.outlet_id=o.id
-                         join product p on tti.product_id=p.id
-                         join product_category pc on p.product_category=pc.id and pc.non_stock=0 /*and pc.product_category_name not like '%Cup%'*/
-                        where 
-                         STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW() and
-                         tto.is_refound = 0 AND
-                         o.id = '$outlet' AND
-                        CASE 
-                             WHEN '$user_cashier_id' != '' or '$user_cashier_id' != null THEN cr.open_by = '$user_cashier_id'
-                             WHEN '$user_cashier_id' = '' or '$user_cashier_id' = null THEN cr.open_by = cr.open_by
-                        END
-                        AND
-                         CASE 
-                            WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                            WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                         END 
-                        AND 
-                        CASE 
-                         WHEN '$product' != '' and '$product_category' = '' THEN p.id = '$product'
-                         WHEN '$product' = '' and '$product_category' != '' THEN p.product_category = '$product_category'
-                         WHEN '$product' = '' and '$product_category' = '' THEN p.id=p.id and p.product_category=p.product_category
-                         WHEN '$product' != '' and '$product_category' != '' THEN p.id = '$product' and p.product_category = '$product_category'
-                        END
-                         group by p.product_category, pc.product_category_name";
+              $query = "SELECT 
+                          p.product_category AS product_category_id,
+                          pc.product_category_name,
+                          SUM(tti.quantity) AS total_qty_sold,
+                          SUM(
+                              CASE
+                                  WHEN tti.bundling_qty = 0 THEN (tti.price * tti.quantity)
+                                  ELSE (tti.price * tti.bundling_qty)
+                              END
+                          ) AS total_payment_amount
+                      FROM tenant_transaction_order tto
+                      JOIN tenant_transaction_item tti ON tto.id = tti.id
+                      JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                      JOIN outlet o ON cr.outlet_id = o.id
+                      JOIN product p ON tti.product_id = p.id
+                      JOIN product_category pc ON p.product_category = pc.id AND pc.non_stock = 0
+                      WHERE tto.is_refound = 0
+                        AND o.id = ?
+                        AND (? IS NULL OR ? = '' OR cr.open_by = ?)
+                        AND (? IS NULL OR ? = '' OR tto.shipment = ?)
+                        AND (
+                            (? != '' AND ? = '' AND p.id = ?)
+                            OR (? = '' AND ? != '' AND p.product_category = ?)
+                            OR (? = '' AND ? = '' )
+                            OR (? != '' AND ? != '' AND p.id = ? AND p.product_category = ?)
+                        )
+                        AND tto.transaction_date <= NOW()
+                      GROUP BY p.product_category, pc.product_category_name
+                      ";
+
+                      // Binding parameter array
+              $params = [
+                          $outlet,
+                          $user_cashier_id, $user_cashier_id, $user_cashier_id, // filter cashier
+                          $shipment, $shipment, $shipment, // filter shipment
+                          $product, $product_category, $product, // product/category conditions
+                          $product, $product_category, $product_category,
+                          $product, $product_category, $product, $product_category
+                      ];
               
-              $rs =  $this->m_model->execSQL($query)->result_array(); 
+              $rs =  $this->m_model->execSQL($query, $params)->result_array(); 
 
           break;
           case "grafik":
 
-              $query = "SELECT *
-                          FROM (
+              $query = "SELECT DAYNAME(CURDATE() - INTERVAL 6 DAY) AS day_name,
+                               SUM(tto.payment_amount_plus_tax) AS total_payment_amount
+                        FROM tenant_transaction_order tto
+                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                        JOIN outlet o ON cr.outlet_id = o.id
+                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 6 DAY
+                          AND tto.is_refound = 0
+                          AND o.id = ?
+                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
 
-                                    SELECT DAYNAME(NOW() - INTERVAL 6 DAY) as day_name,
-                                        
-                                      sum(tto.payment_amount_plus_tax) total_payment_amount
-                                    
-                                    FROM tenant_transaction_order tto
-                                     join cash_reg cr on tto.cash_register_id=cr.id
-                                     JOIN outlet o on cr.outlet_id=o.id
-                                    where 
-                                     CASE 
-                                        WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                                        WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                                     END 
-                                     AND
-                                     DATE(tto.transaction_date) = (DATE(NOW() - INTERVAL 6 DAY)) AND
-                                     tto.is_refound = 0 AND
-                                     o.id = '$outlet' 
-                                     group by DAYNAME(NOW() - INTERVAL 6 DAY)
+                        UNION ALL
 
-                              UNION ALL
+                        SELECT DAYNAME(CURDATE() - INTERVAL 5 DAY),
+                               SUM(tto.payment_amount_plus_tax)
+                        FROM tenant_transaction_order tto
+                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                        JOIN outlet o ON cr.outlet_id = o.id
+                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 5 DAY
+                          AND tto.is_refound = 0
+                          AND o.id = ?
+                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
 
-                                    SELECT DAYNAME(NOW() - INTERVAL 5 DAY) as day_name,
-                                        
-                                      sum(tto.payment_amount_plus_tax) total_payment_amount
-                                    
-                                    FROM tenant_transaction_order tto
-                                     join cash_reg cr on tto.cash_register_id=cr.id
-                                     JOIN outlet o on cr.outlet_id=o.id
-                                    where 
-                                    CASE 
-                                        WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                                        WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                                     END 
-                                     AND
-                                     DATE(tto.transaction_date) = (DATE(NOW() - INTERVAL 5 DAY)) AND
-                                     tto.is_refound = 0 AND
-                                     o.id = '$outlet' 
-                                     group by DAYNAME(NOW() - INTERVAL 5 DAY)
+                        UNION ALL
 
+                        SELECT DAYNAME(CURDATE() - INTERVAL 4 DAY),
+                               SUM(tto.payment_amount_plus_tax)
+                        FROM tenant_transaction_order tto
+                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                        JOIN outlet o ON cr.outlet_id = o.id
+                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 4 DAY
+                          AND tto.is_refound = 0
+                          AND o.id = ?
+                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
 
-                              UNION ALL
+                        UNION ALL
 
-                                    SELECT DAYNAME(NOW() - INTERVAL 4 DAY) as day_name,
-                                        
-                                      sum(tto.payment_amount_plus_tax) total_payment_amount
-                                    
-                                    FROM tenant_transaction_order tto
-                                     join cash_reg cr on tto.cash_register_id=cr.id
-                                     JOIN outlet o on cr.outlet_id=o.id
-                                    where
-                                    CASE 
-                                        WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                                        WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                                     END 
-                                     AND 
-                                     DATE(tto.transaction_date) = (DATE(NOW() - INTERVAL 4 DAY)) AND
-                                     tto.is_refound = 0 AND
-                                     o.id = '$outlet' 
-                                     group by DAYNAME(NOW() - INTERVAL 4 DAY)
+                        SELECT DAYNAME(CURDATE() - INTERVAL 3 DAY),
+                               SUM(tto.payment_amount_plus_tax)
+                        FROM tenant_transaction_order tto
+                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                        JOIN outlet o ON cr.outlet_id = o.id
+                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 3 DAY
+                          AND tto.is_refound = 0
+                          AND o.id = ?
+                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
 
+                        UNION ALL
 
-                              UNION ALL
+                        SELECT DAYNAME(CURDATE() - INTERVAL 2 DAY),
+                               SUM(tto.payment_amount_plus_tax)
+                        FROM tenant_transaction_order tto
+                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                        JOIN outlet o ON cr.outlet_id = o.id
+                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 2 DAY
+                          AND tto.is_refound = 0
+                          AND o.id = ?
+                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
 
-                                    SELECT DAYNAME(NOW() - INTERVAL 3 DAY) as day_name,
-                                        
-                                      sum(tto.payment_amount_plus_tax) total_payment_amount
-                                    
-                                    FROM tenant_transaction_order tto
-                                     join cash_reg cr on tto.cash_register_id=cr.id
-                                     JOIN outlet o on cr.outlet_id=o.id
-                                    where
-                                    CASE 
-                                        WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                                        WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                                     END 
-                                     AND 
-                                     DATE(tto.transaction_date) = (DATE(NOW() - INTERVAL 3 DAY)) AND
-                                     tto.is_refound = 0 AND
-                                     o.id = '$outlet' 
-                                     group by DAYNAME(NOW() - INTERVAL 3 DAY)
-                                     
+                        UNION ALL
 
-                              UNION ALL
+                        SELECT DAYNAME(CURDATE() - INTERVAL 1 DAY),
+                               SUM(tto.payment_amount_plus_tax)
+                        FROM tenant_transaction_order tto
+                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                        JOIN outlet o ON cr.outlet_id = o.id
+                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 1 DAY
+                          AND tto.is_refound = 0
+                          AND o.id = ?
+                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
 
-                                    SELECT DAYNAME(NOW() - INTERVAL 2 DAY) as day_name,
-                                        
-                                      sum(tto.payment_amount_plus_tax) total_payment_amount
-                                    
-                                    FROM tenant_transaction_order tto
-                                     join cash_reg cr on tto.cash_register_id=cr.id
-                                     JOIN outlet o on cr.outlet_id=o.id
-                                    where
-                                    CASE 
-                                        WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                                        WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                                     END 
-                                     AND 
-                                     DATE(tto.transaction_date) = (DATE(NOW() - INTERVAL 2 DAY)) AND
-                                     tto.is_refound = 0 AND
-                                     o.id = '$outlet' 
-                                     group by DAYNAME(NOW() - INTERVAL 2 DAY)
+                        UNION ALL
 
-                              UNION ALL
+                        SELECT DAYNAME(CURDATE()),
+                               SUM(tto.payment_amount_plus_tax)
+                        FROM tenant_transaction_order tto
+                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                        JOIN outlet o ON cr.outlet_id = o.id
+                        WHERE DATE(tto.transaction_date) = CURDATE()
+                          AND tto.is_refound = 0
+                          AND o.id = ?
+                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
+                        ";
 
-                                    SELECT DAYNAME(NOW() - INTERVAL 1 DAY) as day_name,
-                                        
-                                      sum(tto.payment_amount_plus_tax) total_payment_amount
-                                    
-                                    FROM tenant_transaction_order tto
-                                     join cash_reg cr on tto.cash_register_id=cr.id
-                                     JOIN outlet o on cr.outlet_id=o.id
-                                    where
-                                    CASE 
-                                        WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                                        WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                                     END 
-                                     AND 
-                                     DATE(tto.transaction_date) = (DATE(NOW() - INTERVAL 1 DAY)) AND
-                                     tto.is_refound = 0 AND
-                                     o.id = '$outlet' 
-                                     group by DAYNAME(NOW() - INTERVAL 1 DAY) 
-
-                            UNION ALL
-
-                                    SELECT DAYNAME(NOW()) as day_name,
-                                        
-                                      sum(tto.payment_amount_plus_tax) total_payment_amount
-                                    
-                                    FROM tenant_transaction_order tto
-                                     join cash_reg cr on tto.cash_register_id=cr.id
-                                     JOIN outlet o on cr.outlet_id=o.id
-                                    where
-                                    CASE 
-                                        WHEN '$shipment' != '' or '$shipment' != null THEN tto.shipment = '$shipment'
-                                        WHEN '$shipment' = '' or '$shipment' = null THEN tto.shipment = tto.shipment
-                                     END 
-                                     AND 
-                                     DATE(tto.transaction_date) = (DATE(NOW())) AND
-                                     tto.is_refound = 0 AND
-                                     o.id = '$outlet' 
-                                     group by DAYNAME(NOW())          
-
-                          ) as y
-                         ";
+              $params = [
+                            $outlet, $shipment, $shipment, $shipment,
+                            $outlet, $shipment, $shipment, $shipment,
+                            $outlet, $shipment, $shipment, $shipment,
+                            $outlet, $shipment, $shipment, $shipment,
+                            $outlet, $shipment, $shipment, $shipment,
+                            $outlet, $shipment, $shipment, $shipment,
+                            $outlet, $shipment, $shipment, $shipment
+                        ];
 
               //var_dump($query);
-              $rs['items'] =  $this->m_model->execSQL($query)->result_array();
+              $rs['items'] =  $this->m_model->execSQL($query, $params)->result_array();
               
               $total_payment_amount_all = 0;
               
@@ -1745,1050 +1718,6 @@ class Report extends REST_Controller
         $this->response($result, REST_Controller::HTTP_OK);      
     }
 
-    function export_excel_get()
-    {
-        $case = $this->input->get('case');
-        $outlet = $this->input->get('outlet');
-        $user_cashier_id = $this->input->get('user_cashier_id');
-        $product = $this->input->get('product');
-        $product_category = $this->input->get('product_category');
-        $firstDate = $this->input->get('firstdate').' 00:00:00';
-        $lastDate = $this->input->get('lastdate').' 23:59:59';
-      
-        switch ($case) {
-          case "pendapatan":
-            $query = "SELECT tto.transaction_date, o.id as outlet_id, tto.id as so_id, tto.invoice_num, tto.payment_amount_plus_tax as payment_amount, pmm.payment_method, u.first_name, u.lastname
-                       FROM tenant_transaction_order tto
-                       join payment_method_mitra pmm on tto.payment_method = pmm.id
-                       join cash_reg cr on cr.id= tto.cash_register_id
-                       join outlet o on cr.outlet_id=o.id
-                       join user u on cr.open_by = u.id
-                       join user_role ur on u.role = ur.id
-                      where
-                       tto.is_refound = 0 AND 
-                       CASE 
-                           WHEN '$user_cashier_id' != '' or '$user_cashier_id' != null THEN cr.open_by = '$user_cashier_id'
-                           WHEN '$user_cashier_id' = '' or '$user_cashier_id' = null THEN cr.open_by = cr.open_by
-                       END 
-                        AND   
-                        cr.outlet_id = '".$outlet."' and
-                        CASE 
-                             WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                             WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                        END";
-            
-            $data['data'] =  $this->m_model->execSQL($query)->result_array();
-            
-            $this->load->view('api_report/report/v_excel_so', $data);            
-                 
-          break;
-          case "product":
-            $query .= "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as ";
-            $query .= "SELECT * 
-                       FROM ( 
-                               SELECT CASE 
-                                   WHEN '$firstDate' != '' then '$firstDate'
-                                   WHEN '$firstDate' = '' then DATE(NOW())
-                               END as start_date, 
-                               CASE 
-                                   WHEN '$lastDate' != '' then '$lastDate'
-                                   WHEN '$lastDate' = '' then DATE(NOW())
-                               END as end_date,
-
-                          '$outlet' as outlet_id, ItemCode as product_id, ItemName as product_name, Credit as sold, ifnull(sum(Beginning+Debit-Credit),0) as balance
-                                FROM (
-                                   
-                                select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
-                                    
-                                  /*-------------------------------------------------------------------------------------------*/
-                                  /*---SALDO AWAL------------------------------------------------------------------------------*/
-                                  /*-------------------------------------------------------------------------------------------*/
-
-                                  /*-- DO/DI (-/+) */ 
-                                    select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                        sum(case when id.DocType = 'DI' then idd.Qty when id.DocType = 'DO' then (idd.Qty * -1) else 0 end) as Beginning,
-                                         0 as Debit,
-                                         0 as Credit
-                                    from 
-                                     titemadjustment id
-                                      join titemadjustmentdtl idd on idd.DocID = id.ID 
-                                      join product p on idd.ItemID=p.id
-                                      join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                                      join outlet o on o.id=id.WarehouseID
-                                    where 
-                                       id.Void = 0 AND
-                                       CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') < '$firstDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') < NOW()
-                                       END
-                                       AND  
-                                       o.id = '$outlet'
-                                    group by p.id, o.id
-                                        
-                
-                                UNION ALL
-
-                                  /*-- Item Transfer In Out (+/-) */ 
-                                  select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                       sum(itd.QtyBase * itd.BaseStock) as Beginning,
-                                         0 as Debit,
-                                         0 as Credit
-                                  from 
-                                   titemtransferoutletdtl itd
-                                    join titemtransferoutlet it on itd.DocID = it.ID
-                                    join product p on itd.ItemID=p.id
-                                    JOIN outlet o on itd.WarehouseID=o.id
-                                    join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                                  where 
-                                     it.Void = 0 AND
-                                     CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(it.Date, '%Y-%m-%d') < '$firstDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') < NOW()
-                                     END
-                                     AND
-                                     o.id = '$outlet'
-                                    group by p.id, o.id
-
-
-                                UNION ALL
-
-                                  /*-- MAO (+) */ 
-                                    select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                         sum(case when maoip.qty_conv_cup > 0 then maoip.qty_conv_cup 
-                                           when maoip.qty_conv_bubuk > 0 then maoip.qty_conv_bubuk
-                                           when maoip.qty_conv_biang > 0 then maoip.qty_conv_biang
-                                           when maoip.qty_conv_makanan > 0 then maoip.qty_conv_makanan
-                                           else 0 end) 
-                                           as Beginning, 
-                                         0 as Debit,
-                                         0 as Credit
-                                    from 
-                                     mitra_admission_order mao
-                                      join mitra_admission_order_item_paket maoip on maoip.mao_id=mao.id
-                                      join product p on maoip.product_id=p.id
-                                      join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                                      join outlet o on o.id_mao=mao.id
-                                      join user u on mao.id_user=u.id
-                                    where 
-                                       /*REVIEW YA..*/
-                                       mao.submission_accepted = 1 AND
-                                       CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d') < '$firstDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') < NOW()
-                                       END
-                                       AND   
-                                       o.id = '$outlet'
-                                    group by p.id, o.id
-
-                                 UNION ALL
-
-                                  /*-- Item PO (+) */   
-                                  /*-- Outlet Purchase Order (+) */ 
-                                  select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                       sum(case when opoi.qty_conv_cup > 0 then opoi.qty_conv_cup 
-                                         when opoi.qty_conv_bubuk > 0 then opoi.qty_conv_bubuk
-                                         when opoi.qty_conv_biang > 0 then opoi.qty_conv_biang
-                                         when opoi.qty_conv_makanan > 0 then opoi.qty_conv_makanan
-                                         else 0 end) 
-                                         as Beginning, 
-                                       0 as Debit,
-                                       0 as Credit
-
-                                  from
-                                    outlet_purchase_order_item opoi
-                                     join product p on opoi.product_id=p.id
-                                     join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                                     join outlet_purchase_order opo on opoi.po_id=opo.id
-                                     join outlet_purchase_order_log opol on opol.id=opo.id
-                                     JOIN actor aopol on opol.po_verificator_id=aopol.id
-                                     JOIN outlet o on opo.outlet_id=o.id
-                                   where 
-                                     (opo.doctype = 'PO' AND opo.reff_id = 0) AND
-                                     ifnull(opol.po_verificator_id,0) != 0 AND
-                                     aopol.step = 1 AND ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                                     CASE 
-                                      WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d') < '$firstDate'
-                                      WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') < NOW()
-                                     END
-                                     AND   
-                                     o.id = '$outlet'
-                                     group by p.id, o.id
-                       
-                                UNION ALL 
-
-                                  /*-- Item SO/JUAL (-) */   
-                                  /*-- Outlet Tenant (-) */ 
-                                  select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                       sum(tti.quantity * -1) as Beginning,
-                                       0 as Debit,
-                                       0 as Credit
-
-                                  from
-                                     tenant_transaction_item tti
-                                     join product p on tti.product_id=p.id
-                                     join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                                     join tenant_transaction_order tto on tti.id=tto.id
-                                     join cash_reg cr on tto.cash_register_id=cr.id
-                                     JOIN outlet o on cr.outlet_id=o.id
-                                   where 
-                                     /*SUDAH ADA FILTER VOID TRANSAKSI*/  
-                                     CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') < '$firstDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') < NOW()
-                                     END
-                                      AND 
-                                     tto.is_refound = 0 AND
-                                     o.id = '$outlet'
-                                     group by p.id, o.id   
-                                
-                                 UNION ALL
-                                  
-                                  /*---------------------------------------------------------------------------------------*/ 
-                                  /*---MUTASI TRANSAKSI--------------------------------------------------------------------*/ 
-                                  /*---------------------------------------------------------------------------------------*/
-                              
-                                /*-- DO/DI (-/+) */ 
-                                  select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                       0 as Beginning,
-                                      sum(case when id.DocType = 'DI' then idd.Qty else 0 end) as Debit,
-                                      sum(case when id.DocType = 'DO' then idd.Qty else 0 end) as Credit
-
-                                  from 
-                                   titemadjustment id
-                                    join titemadjustmentdtl idd on idd.DocID = id.ID 
-                                    join product p on idd.ItemID=p.id
-                                    join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                                    join outlet o on o.id=id.WarehouseID
-                                  where 
-                                     id.Void = 0 AND
-                                     CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= '$lastDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                                     END
-                                     AND     
-                                     o.id = '$outlet'
-                                  group by p.id, o.id
-
-                              UNION ALL 
-
-                                  /*-- Item Transfer In/Out (+/-) */ 
-                                  select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                       0 as Beginning, 
-                                       sum(case when itd.BaseStock = 1  then itd.QtyBase else 0 end) as Debit, 
-                                       sum(case when itd.BaseStock = -1 then itd.QtyBase else 0 end) as Credit
-                                  from 
-                                   titemtransferoutletdtl itd
-                                    join titemtransferoutlet it on itd.DocID = it.ID
-                                    join product p on itd.ItemID=p.id
-                                    JOIN outlet o on itd.WarehouseID=o.id
-                                    join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                                  where 
-                                     it.Void = 0 AND
-                                     CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(it.Date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(it.Date, '%Y-%m-%d') <= '$lastDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                                     END
-                                     AND
-                                     o.id = '$outlet'
-                                    group by p.id, o.id
-
-                              UNION ALL
-
-                                  /*-- MAO (+) */ 
-                                    select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                         0 as Beginning,
-                                         sum(case when maoip.qty_conv_cup > 0 then maoip.qty_conv_cup 
-                                           when maoip.qty_conv_bubuk > 0 then maoip.qty_conv_bubuk
-                                           when maoip.qty_conv_biang > 0 then maoip.qty_conv_biang
-                                           when maoip.qty_conv_makanan > 0 then maoip.qty_conv_makanan
-                                           else 0 end) 
-                                           as Debit,  
-                                         0 as Credit
-                                    from 
-                                     mitra_admission_order mao
-                                      join mitra_admission_order_item_paket maoip on maoip.mao_id=mao.id
-                                      join product p on maoip.product_id=p.id
-                                      join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                                      join outlet o on o.id_mao=mao.id
-                                      join user u on mao.id_user=u.id
-                                    where 
-                                       /*REVIEW YA..*/
-                                       mao.submission_accepted = 1 AND
-                                       CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d') <= '$lastDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                                       END
-                                       AND     
-                                       o.id = '$outlet'
-                                    group by p.id, o.id
-
-                                 UNION ALL
-
-                                  /*-- Item PO (+) */   
-                                  /*-- Outlet Purchase Order (+) */ 
-                                  select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                       0 as Beginning,
-                                       sum(case when opoi.qty_conv_cup > 0 then opoi.qty_conv_cup 
-                                         when opoi.qty_conv_bubuk > 0 then opoi.qty_conv_bubuk
-                                         when opoi.qty_conv_biang > 0 then opoi.qty_conv_biang
-                                         when opoi.qty_conv_makanan > 0 then opoi.qty_conv_makanan
-                                         else 0 end) 
-                                         as Debit, 
-                                       0 as Credit
-
-                                  from
-                                    outlet_purchase_order_item opoi
-                                     join product p on opoi.product_id=p.id
-                                     join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                                     join outlet_purchase_order opo on opoi.po_id=opo.id
-                                     join outlet_purchase_order_log opol on opol.id=opo.id
-                                     JOIN actor aopol on opol.po_verificator_id=aopol.id
-                                     JOIN outlet o on opo.outlet_id=o.id
-                                   where 
-                                     (opo.doctype = 'PO' AND opo.reff_id = 0) AND
-                                     ifnull(opol.po_verificator_id,0) != 0 AND
-                                     aopol.step = 1 AND ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                                     CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(opol.po_received_date, '%Y-%m-%d') <= '$lastDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                                     END
-                                     AND    
-                                     o.id = '$outlet'
-                                     group by p.id, o.id
-                       
-                                 UNION ALL 
-
-                                  /*-- Item SO/JUAL (-) */   
-                                  /*-- Outlet Tenant (-) */ 
-                                  select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                       0 as Beginning,
-                                       0 as Debit,
-                                       sum(tti.quantity) as Credit
-
-                                  from
-                                     tenant_transaction_item tti
-                                     join product p on tti.product_id=p.id
-                                     join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                                     join tenant_transaction_order tto on tti.id=tto.id
-                                     join cash_reg cr on tto.cash_register_id=cr.id
-                                     JOIN outlet o on cr.outlet_id=o.id
-                                   where 
-                                     /*SUDAH ADA FILTER VOID TRANSAKSI*/  
-                                     CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                                     END
-                                      AND
-                                     tto.is_refound = 0 AND
-                                     o.id = '$outlet'
-                                     group by p.id, o.id                                            
-                                            
-                                ) as x 
-                                Group by x.ItemCode, x.ItemName, x.WarehouseCode, x.Unit
-                              ) as y
-                              Group by y.ItemCode, y.ItemName
-                            ) as z";
-
-            $this->m_model->execSQL($query);
-
-            $query1 = "SELECT t.start_date, t.end_date, t.outlet_id, y.first_name, y.product_id, y.product_category_id, y.product_name, y.total_qty_sold, y.total_payment_amount, t.balance
-                        FROM (
-                          SELECT p.id as product_id, p.product_category as product_category_id, p.name as product_name, u.first_name, 
-                            sum(tti.quantity) total_qty_sold, sum(case
-                                                               when tti.bundling_qty = 0 then (tti.price * tti.quantity)
-                                                               when tti.bundling_qty > 0 then (tti.price * tti.bundling_qty)
-                                                              end) as total_payment_amount
-                            FROM tenant_transaction_order tto
-                             join tenant_transaction_item tti on tto.id=tti.id
-                             join cash_reg cr on tto.cash_register_id=cr.id
-                             JOIN outlet o on cr.outlet_id=o.id
-                             join product p on tti.product_id=p.id
-                             join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                             join user u on cr.open_by=u.id
-                            where 
-                             CASE 
-                                 WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                                 WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                             END
-                             AND    
-                             tto.is_refound = 0 AND
-                             o.id = '$outlet' AND
-                            CASE 
-                                 WHEN '$user_cashier_id' != '' or '$user_cashier_id' != null THEN cr.open_by = '$user_cashier_id'
-                                 WHEN '$user_cashier_id' = '' or '$user_cashier_id' = null THEN cr.open_by = cr.open_by
-                            END
-                            AND    
-                            CASE 
-                             WHEN '$product' != '' and '$product_category' = '' THEN p.id = '$product'
-                             WHEN '$product' = '' and '$product_category' != '' THEN p.product_category = '$product_category'
-                             WHEN '$product' = '' and '$product_category' = '' THEN p.id=p.id and p.product_category=p.product_category
-                             WHEN '$product' != '' and '$product_category' != '' THEN p.id = '$product' and p.product_category = '$product_category'
-                            END
-                          group by p.id, p.product_category, p.name, u.first_name
-                        ) as y
-                        left join Temp t on t.product_id = y.product_id";
-                 
-            //$query2 = "SELECT * FROM Temp";                      
-            
-            //$rs =  $this->m_model->execSQL($query2)->result_array();
-            //var_dump($rs);
-
-            $data['data'] =  $this->m_model->execSQL($query1)->result_array();
-            
-            $this->load->view('api_report/report/v_excel_product', $data);
-            
-            $sql5 = "DROP TABLE Temp";
-            $this->m_model->execSQL($sql5);
-      
-          break;
-          case "product_ledger":
-
-            $sql1 = "/*-- BEGINNING BALANCE */
-                          SET @Balance =
-                           IFNULL((
-                              select sum(Total) from (
-
-                                /*-- DO/DI (-/+) */ 
-                                  select 
-                                      sum(case when id.DocType = 'DI' then idd.Qty when id.DocType = 'DO' then (idd.Qty * -1) else 0 end) as Total
-
-                                  from 
-                                   titemadjustment id
-                                    join titemadjustmentdtl idd on idd.DocID = id.ID 
-                                    join product p on idd.ItemID=p.id
-                                    join outlet o on o.id=id.WarehouseID
-                                  where 
-                                     id.Void = 0 AND
-                                     STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
-                                     o.id = '$outlet' AND
-                                     idd.ItemID = '$product'
-                                  group by p.id, o.id
-                                      
-                              UNION ALL
-
-                                  /*-- Item Transfer In Out (+/-) */ 
-                                  select
-                                       sum(itd.QtyBase * itd.BaseStock) as Total
-                                  from 
-                                   titemtransferoutletdtl itd
-                                    join titemtransferoutlet it on itd.DocID = it.ID
-                                    join product p on itd.ItemID=p.id
-                                    JOIN outlet o on itd.WarehouseID=o.id
-                                  where 
-                                     it.Void = 0 AND
-                                     STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
-                                     o.id = '$outlet' AND
-                                     p.id = '$product'
-                                  group by p.id, o.id
-
-                              UNION ALL
-
-                                /*-- MAO (+) */ 
-                                select 
-                                  sum(case when maoip.qty_conv_cup > 0 then maoip.qty_conv_cup 
-                                   when maoip.qty_conv_bubuk > 0 then maoip.qty_conv_bubuk
-                                   when maoip.qty_conv_biang > 0 then maoip.qty_conv_biang
-                                   when maoip.qty_conv_makanan > 0 then maoip.qty_conv_makanan
-                                   else 0 end) 
-                                   as Total 
-
-                                from 
-                                 mitra_admission_order mao
-                                  join mitra_admission_order_item_paket maoip on maoip.mao_id=mao.id
-                                  join product p on maoip.product_id=p.id
-                                  join outlet o on o.id_mao=mao.id
-                                  join user u on mao.id_user=u.id
-                                where 
-                                   /*REVIEW YA..*/
-                                   mao.submission_accepted = 1 AND
-                                   STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
-                                   o.id = '$outlet' AND
-                                   maoip.product_id = '$product'
-                                   
-                             UNION ALL
-
-                                /*-- Item Purchase Order (+) */
-                                select 
-                                  sum(case when opoi.qty_conv_cup > 0 then opoi.qty_conv_cup 
-                                   when opoi.qty_conv_bubuk > 0 then opoi.qty_conv_bubuk
-                                   when opoi.qty_conv_biang > 0 then opoi.qty_conv_biang
-                                   when opoi.qty_conv_makanan > 0 then opoi.qty_conv_makanan
-                                   else 0 end) 
-                                   as Total
-                                from  
-                                   outlet_purchase_order_item opoi
-                                   join outlet_purchase_order opo on opoi.po_id=opo.id
-                                   join outlet_purchase_order_log opol on opol.id=opo.id
-                                   join payment_method pm on pm.id = opo.payment_method_id
-                                   JOIN actor aopol on opol.po_verificator_id=aopol.id
-                                   join product p on opoi.product_id=p.id
-                                   JOIN outlet o on opo.outlet_id=o.id
-                                where 
-                                   (opo.doctype = 'PO' AND opo.reff_id = 0) AND
-                                   ifnull(opol.po_verificator_id,0) != 0 AND
-                                   aopol.step = 1 AND ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                                   STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
-                                   o.id = '$outlet' AND
-                                   opoi.product_id = '$product'
-
-                        
-                              UNION ALL
-
-                                 /*-- Item SO/JUAL (-) */   
-                                 /*-- Outlet Tenant (-) */ 
-                                select
-                                     sum(tti.quantity * -1) Total
-                                from 
-                                   tenant_transaction_item tti
-                                   join product p on tti.product_id=p.id
-                                   left join tenant_transaction_order tto on tti.id=tto.id
-                                   left join payment_method_mitra pmm on tto.payment_method = pmm.id
-                                   join cash_reg cr on tto.cash_register_id=cr.id
-                                   JOIN outlet o on tto.outlet_id=o.id
-                                where 
-                                   /*SUDAH ADA FILTER VOID TRANSAKSI*/
-                                   STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
-                                   /*tto.is_refound = 0 AND*/
-                                   o.id = '$outlet' AND
-                                   tti.product_id = '$product'
-
-                               UNION ALL
-
-                                 /*-- Item SO/JUAL (+) Batal */   
-                                 /*-- Outlet Tenant (+) Batal */ 
-                                select
-                                     sum(tti.quantity * 1) Total
-                                from 
-                                   tenant_transaction_item tti
-                                   join product p on tti.product_id=p.id
-                                   left join tenant_transaction_order tto on tti.id=tto.id
-                                   left join payment_method_mitra pmm on tto.payment_method = pmm.id
-                                   join cash_reg cr on tto.cash_register_id=cr.id
-                                   JOIN outlet o on tto.outlet_id=o.id
-                                where 
-                                   /*SUDAH ADA FILTER VOID TRANSAKSI*/
-                                   STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
-                                   tto.is_refound = 1 AND
-                                   o.id = '$outlet' AND
-                                   tti.product_id = '$product'  
-
-                              ) as x
-                              ),0)";
-                              
-                          
-            $sql2 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as 
-                          
-                         select  OrderID, Date, Number, product_name, outlet_id, Unit,
-                              Debit, 
-                              Credit,
-                              Balance
-                         
-                          from (
-                                      /*-- BEGINNING BALANCE */
-                            select  0 as OrderID, '$firstDate' as Date, 'Stok Awal' as Number, '' as product_name, '$outlet' as outlet_id, '' as Unit, 
-                                0 as Debit, 0 as Credit, @Balance as Balance
-                            
-                          UNION ALL
-
-                            /*-- DI (+) */ 
-                            select 
-                              1 as OrderID, id.Date, concat(id.Number, ' (Tanggal DI ', DATE_FORMAT(id.Date, '%d/%m/%Y'), ' Mitra ', u.first_name,' ',u.lastname, ')') as Number, p.name as product_name, '$outlet' as outlet_id, p.product_type as Unit,
-                                  case when id.DocType = 'DI' then idd.Qty else 0 end as Debit, 
-                                  0 as Credit, 0 as Balance
-                       
-                              from 
-                               titemadjustment id
-                                join titemadjustmentdtl idd on idd.DocID = id.ID 
-                                join product p on idd.ItemID=p.id
-                                join outlet o on o.id=id.WarehouseID
-                                join mitra m on m.id=o.id_mitra
-                                join user u on m.id_user=u.id
-                              where 
-                                 id.Void = 0 AND
-                                 id.DocType = 'DI' AND
-                                 STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                                 o.id = '$outlet' AND
-                                 idd.ItemID = '$product'
-
-                          UNION ALL 
-
-                              /*-- Item Transfer In (+) */ 
-                              select 1 as OrderID, itd.Date, concat(itd.Number, ' (Tanggal II ', DATE_FORMAT(itd.Date, '%d/%m/%Y'), ' Mitra ', u.first_name,' ',u.lastname, ')') as Number, p.name as product_name, '$outlet' as outlet_id, p.product_type as Unit,
-                                 case when itd.DocType = 'II' then itd.QtyBase else 0 end as Debit, 
-                                  0 as Credit, 0 as Balance
-          
-                              from 
-                               titemtransferoutletdtl itd
-                                join titemtransferoutlet it on itd.DocID = it.ID
-                                join product p on itd.ItemID=p.id
-                                JOIN outlet o on itd.WarehouseID=o.id
-                                join mitra m on m.id=o.id_mitra
-                                join user u on m.id_user=u.id
-                              where 
-                                 it.Void = 0 AND
-                                 it.DocType = 'II' AND
-                                 STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                                 o.id = '$outlet' AND
-                                 p.id = '$product'
-
-                         UNION ALL
-                         
-                            /*-- MAO (+) */ 
-                            select 
-                              1 as OrderID, mao.shipping_arrival_date, concat(mao.invoice_number, ' (Tanggal MAO ', DATE_FORMAT(mao.order_date, '%d/%m/%Y'), ' Mitra ', u.first_name,' ',u.lastname, ')') as Number, p.name as product_name, '$outlet' as outlet_id, p.product_type as Unit, 
-                                 case when maoip.qty_conv_cup > 0 then maoip.qty_conv_cup 
-                                  when maoip.qty_conv_bubuk > 0 then maoip.qty_conv_bubuk
-                                  when maoip.qty_conv_biang > 0 then maoip.qty_conv_biang
-                                  when maoip.qty_conv_makanan > 0 then maoip.qty_conv_makanan
-                                  else 0 end 
-                                 as Debit, 0 as Credit, 0 as Balance
-                       
-                              from 
-                               mitra_admission_order mao
-                                join mitra_admission_order_item_paket maoip on maoip.mao_id=mao.id
-                                join product p on maoip.product_id=p.id
-                                join outlet o on o.id_mao=mao.id
-                                join user u on mao.id_user=u.id
-                              where 
-                                 /*REVIEW YA..*/
-                                 mao.submission_accepted = 1 AND
-                                 STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                                 o.id = '$outlet' AND
-                                 maoip.product_id = '$product'
-
-                         UNION ALL
-
-                            /*-- Item Purchase Order (+) */
-                            select 
-                              1 as OrderID, opol.po_received_date, concat(opo.purchase_invoice, ' (Tanggal PO ', DATE_FORMAT(opo.purchase_date, '%d/%m/%Y'),', ', pm.payment_method, ', outlet_id ', opo.outlet_id, ')') as Number, p.name as product_name, '$outlet' as outlet_id, p.product_type as Unit, 
-                                 case when opoi.qty_conv_cup > 0 then opoi.qty_conv_cup 
-                                  when opoi.qty_conv_bubuk > 0 then opoi.qty_conv_bubuk
-                                  when opoi.qty_conv_biang > 0 then opoi.qty_conv_biang
-                                  when opoi.qty_conv_makanan > 0 then opoi.qty_conv_makanan
-                                  else 0 end
-                                 as Debit, 0 as Credit, 0 as Balance
-                            from  
-                              outlet_purchase_order_item opoi
-                               join outlet_purchase_order opo on opoi.po_id=opo.id
-                               join outlet_purchase_order_log opol on opol.id=opo.id
-                               join payment_method pm on pm.id = opo.payment_method_id
-                               JOIN actor aopol on opol.po_verificator_id=aopol.id
-                               join product p on opoi.product_id=p.id
-                               JOIN outlet o on opo.outlet_id=o.id
-                            where 
-                               (opo.doctype = 'PO' AND opo.reff_id = 0) AND
-                               ifnull(opol.po_verificator_id,0) != 0 AND
-                               aopol.step = 1 AND ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                               STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                               o.id = '$outlet' AND
-                               opoi.product_id = '$product'
-
-                          UNION ALL
-
-                            /*-- DO (-) */ 
-                            select 
-                              1 as OrderID, id.Date, concat(id.Number, ' (Tanggal DO ', DATE_FORMAT(id.Date, '%d/%m/%Y'), ' Mitra ', u.first_name,' ',u.lastname, ')') as Number, p.name as product_name, '$outlet' as outlet_id, p.product_type as Unit,
-                                  0 as Debit,
-                                  case when id.DocType = 'DO' then idd.Qty else 0 end as Credit, 
-                                  0 as Balance
-                       
-                              from 
-                               titemadjustment id
-                                join titemadjustmentdtl idd on idd.DocID = id.ID 
-                                join product p on idd.ItemID=p.id
-                                join outlet o on o.id=id.WarehouseID
-                                join mitra m on m.id=o.id_mitra
-                                join user u on m.id_user=u.id
-                              where 
-                                 id.Void = 0 AND
-                                 id.DocType = 'DO' AND
-                                 STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                                 o.id = '$outlet' AND
-                                 idd.ItemID = '$product'
-
-                          UNION ALL 
-
-                              /*-- Item Transfer Out (-) */ 
-                              select 1 as OrderID, itd.Date, concat(itd.Number, ' (Tanggal IO ', DATE_FORMAT(itd.Date, '%d/%m/%Y'), ' Mitra ', u.first_name,' ',u.lastname, ')') as Number, p.name as product_name, '$outlet' as outlet_id, p.product_type as Unit,
-                                 0 as Debit,
-                                 case when itd.DocType = 'IO' then itd.QtyBase else 0 end as Credit, 
-                                 0 as Balance
-          
-                              from 
-                               titemtransferoutletdtl itd
-                                join titemtransferoutlet it on itd.DocID = it.ID
-                                join product p on itd.ItemID=p.id
-                                JOIN outlet o on itd.WarehouseID=o.id
-                                join mitra m on m.id=o.id_mitra
-                                join user u on m.id_user=u.id
-                              where 
-                                 it.Void = 0 AND
-                                 it.DocType = 'IO' AND
-                                 STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                                 o.id = '$outlet' AND
-                                 p.id = '$product'
-
-                         UNION ALL
-
-                            /*-- Item SO/JUAL (-) */   
-                            /*-- Outlet Tenant (-) */ 
-                            select 
-                              1 as OrderID, tto.transaction_date, concat(tto.invoice_num, ' (Tanggal SO ', DATE_FORMAT(tto.transaction_date, '%d/%m/%Y'),', ', pmm.payment_method, ', outlet_id ', tto.outlet_id, ')') as Number, p.name as product_name, '$outlet' as outlet_id, 'cup' as Unit, 0 as Debit, tti.quantity as Credit, 0 as Balance
-                            from  
-                               tenant_transaction_item tti
-                               join product p on tti.product_id=p.id
-                               left join tenant_transaction_order tto on tti.id=tto.id
-                               left join payment_method_mitra pmm on tto.payment_method = pmm.id
-                               join cash_reg cr on tto.cash_register_id=cr.id
-                               JOIN outlet o on tto.outlet_id=o.id
-                            where 
-                               /*SUDAH ADA FILTER VOID TRANSAKSI*/
-                               STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                               /*tto.is_refound = 0 AND*/
-                               o.id = '$outlet' AND
-                               tti.product_id = '$product'
-
-                          UNION ALL
-                            
-                            /*-- Item SO/JUAL (+) Batal */   
-                            /*-- Outlet Tenant (+) Batal  */ 
-                            select 
-                              1 as OrderID, tto.refound_date, concat(tto.invoice_num, ' (Tanggal SO ', DATE_FORMAT(tto.transaction_date, '%d/%m/%Y'),', ', pmm.payment_method, ', outlet_id ', tto.outlet_id, ', Refund / Batal )') as Number, p.name as product_name, '$outlet' as outlet_id, 'cup' as Unit, tti.quantity as Debit, 0 Credit, 0 as Balance
-                            from  
-                               tenant_transaction_item tti
-                               join product p on tti.product_id=p.id
-                               left join tenant_transaction_order tto on tti.id=tto.id
-                               left join payment_method_mitra pmm on tto.payment_method = pmm.id
-                               join cash_reg cr on tto.cash_register_id=cr.id
-                               JOIN outlet o on tto.outlet_id=o.id
-                            where 
-                               /*SUDAH ADA FILTER VOID TRANSAKSI*/
-                               STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                               tto.is_refound = 1 AND
-                               o.id = '$outlet' AND
-                               tti.product_id = '$product'      
-                          
-
-                          ) as z order by z.OrderID, z.Date, z.Number";
-        
-              $this->m_model->execSQL($sql1);
-              $this->m_model->execSQL($sql2);
-                
-              $sql3 = "SELECT OrderID, Date, Number, product_name, outlet_id, Unit, Debit, Credit, @Balance := @Balance + (Debit - Credit) as Balance
-                       FROM Temp";                             
-
-              //$rs = $this->m_model->execSQL($sql3)->result_array();
-
-              $data['data'] =  $this->m_model->execSQL($sql3)->result_array();
-            
-            $this->load->view('api_report/report/v_excel_product_ledger', $data);
-              
-              $sql4 = "DROP TABLE Temp";
-              $this->m_model->execSQL($sql4);
-   
-          break;         
-          case "product_mutation":
-
-            $sql1 = "select ItemCode as product_id, ItemName as product_name, Unit, '$firstDate' as start_date, '$lastDate' as end_date, '$outlet' as outlet_id, Beginning, Debit, Credit, 
-                     Balance
-                      FROM
-                       (
-                        select ItemCode, ItemName, Unit, Beginning, Debit, Credit, ifnull(sum(Beginning+Debit-Credit),0) as Balance
-                                  FROM (
-                                     
-                                  select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
-
-                                  /*-------------------------------------------------------------------------------------------*/
-                                  /*---SALDO AWAL------------------------------------------------------------------------------*/
-                                  /*-------------------------------------------------------------------------------------------*/
-
-                                  /*-- DO/DI (-/+) */ 
-                                    select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_type as Unit,
-                                        sum(case when id.DocType = 'DI' then idd.Qty when id.DocType = 'DO' then (idd.Qty * -1) else 0 end) as Beginning,
-                                         0 as Debit,
-                                         0 as Credit
-                                    from 
-                                     titemadjustment id
-                                      join titemadjustmentdtl idd on idd.DocID = id.ID 
-                                      join product p on idd.ItemID=p.id
-                                      join outlet o on o.id=id.WarehouseID
-                                    where 
-                                       id.Void = 0 AND
-                                       STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
-                                       o.id = '$outlet' AND
-                                         CASE
-                                           WHEN '".$product."' != '' THEN p.id = '$product' ELSE p.id=p.id 
-                                         END
-                                    group by p.id, o.id
-
-                              UNION ALL
-
-                                  /*-- Item Transfer In Out (+/-) */ 
-                                  select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_type as Unit,
-                                       sum(itd.QtyBase * itd.BaseStock) as Beginning,
-                                       0 as Debit,
-                                       0 as Credit
-                                  from 
-                                   titemtransferoutletdtl itd
-                                    join titemtransferoutlet it on itd.DocID = it.ID
-                                    join product p on itd.ItemID=p.id
-                                    JOIN outlet o on itd.WarehouseID=o.id
-                                  where 
-                                     it.Void = 0 AND
-                                     STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
-                                       o.id = '$outlet' AND
-                                         CASE
-                                           WHEN '".$product."' != '' THEN p.id = '$product' ELSE p.id=p.id 
-                                         END
-                                    group by p.id, o.id
-
-                                UNION ALL
-
-                                   /*-- MAO (+) */ 
-                                      select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_type as Unit,
-                                           sum(case when maoip.qty_conv_cup > 0 then maoip.qty_conv_cup 
-                                             when maoip.qty_conv_bubuk > 0 then maoip.qty_conv_bubuk
-                                             when maoip.qty_conv_biang > 0 then maoip.qty_conv_biang
-                                             when maoip.qty_conv_makanan > 0 then maoip.qty_conv_makanan
-                                             else 0 end) 
-                                             as Beginning, 
-                                           0 as Debit, 
-                                           0 as Credit
-                                      from 
-                                       mitra_admission_order mao
-                                        join mitra_admission_order_item_paket maoip on maoip.mao_id=mao.id
-                                        join product p on maoip.product_id=p.id
-                                        join outlet o on o.id_mao=mao.id
-                                        join user u on mao.id_user=u.id
-                                      where 
-                                         /*REVIEW YA..*/
-                                         mao.submission_accepted = 1 AND
-                                         STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
-                                         o.id = '$outlet' AND
-                                         CASE
-                                           WHEN '".$product."' != '' THEN p.id = '$product' ELSE p.id=p.id 
-                                         END
-                                      group by p.id, o.id
-
-                                   UNION ALL
-                                       
-                                    /*-- Item PO (+) */   
-                                    /*-- Outlet Purchase Order (+) */ 
-                                    select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_type as Unit,
-                                         sum(case when opoi.qty_conv_cup > 0 then opoi.qty_conv_cup 
-                                           when opoi.qty_conv_bubuk > 0 then opoi.qty_conv_bubuk
-                                           when opoi.qty_conv_biang > 0 then opoi.qty_conv_biang
-                                           when opoi.qty_conv_makanan > 0 then opoi.qty_conv_makanan
-                                           else 0 end) 
-                                           as Beginning, 
-                                         0 as Debit,
-                                         0 as Credit
-
-                                    from
-                                      outlet_purchase_order_item opoi
-                                       join product p on opoi.product_id=p.id
-                                       join outlet_purchase_order opo on opoi.po_id=opo.id
-                                       join outlet_purchase_order_log opol on opol.id=opo.id
-                                       JOIN actor aopol on opol.po_verificator_id=aopol.id
-                                       JOIN outlet o on opo.outlet_id=o.id
-                                     where 
-                                       
-                                       aopol.step = 1 AND opo.doctype='PO' and ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                                       STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
-                                       o.id = '$outlet' AND
-                                         CASE
-                                           WHEN '".$product."' != '' THEN p.id = '$product' ELSE p.id=p.id 
-                                         END
-                                       group by p.id, o.id
-                         
-                                   UNION ALL 
-
-                                    /*-- Item SO/JUAL (-) */   
-                                    /*-- Outlet Tenant (-) */ 
-                                    select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_type as Unit,
-                                         sum(tti.quantity * -1) as Beginning,
-                                         0 as Debit,
-                                         0 as Credit
-
-                                    from
-                                      tenant_transaction_item tti
-                                       join product p on tti.product_id=p.id
-                                       left join tenant_transaction_order tto on tti.id=tto.id
-                                       left join cash_reg cr on tto.cash_register_id=cr.id
-                                       JOIN outlet o on tto.outlet_id=o.id
-                                     where 
-                                       STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') < '$firstDate' AND
-                                       /*SUDAH ADA FILTER VOID TRANSAKSI*/
-                                       tto.is_refound = 0 AND
-                                       o.id = '$outlet' AND
-                                         CASE
-                                           WHEN '".$product."' != '' THEN p.id = '$product' ELSE p.id=p.id 
-                                         END
-                                       group by p.id, o.id                                            
-
-                                  UNION ALL
-
-                                    /*---------------------------------------------------------------------------------------*/ 
-                                    /*---MUTASI TRANSAKSI--------------------------------------------------------------------*/ 
-                                    /*---------------------------------------------------------------------------------------*/
-                                   
-                                    /*-- DO/DI (-/+) */ 
-                                      select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_type as Unit,
-                                           0 as Beginning,
-                                          sum(case when id.DocType = 'DI' then idd.Qty else 0 end) as Debit,
-                                          sum(case when id.DocType = 'DO' then idd.Qty else 0 end) as Credit
-                                          
-                                      from 
-                                       titemadjustment id
-                                        join titemadjustmentdtl idd on idd.DocID = id.ID 
-                                        join product p on idd.ItemID=p.id
-                                        join outlet o on o.id=id.WarehouseID
-                                      where 
-                                         id.Void = 0 AND
-                                         STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                                         o.id = '$outlet' AND
-                                         CASE
-                                           WHEN '".$product."' != '' THEN p.id = '$product' ELSE p.id=p.id 
-                                         END
-                                      group by p.id, o.id
-
-                                UNION ALL 
-
-                                      /*-- Item Transfer In/Out (+/-) */ 
-                                      select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_type as Unit,
-                                           0 as Beginning, 
-                                           sum(case when itd.BaseStock = 1  then itd.QtyBase else 0 end) as Debit, 
-                                           sum(case when itd.BaseStock = -1 then itd.QtyBase else 0 end) as Credit
-                                      from 
-                                       titemtransferoutletdtl itd
-                                        join titemtransferoutlet it on itd.DocID = it.ID
-                                        join product p on itd.ItemID=p.id
-                                        JOIN outlet o on itd.WarehouseID=o.id
-                                      where 
-                                         it.Void = 0 AND
-                                         STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                                         o.id = '$outlet' AND
-                                         CASE
-                                           WHEN '".$product."' != '' THEN p.id = '$product' ELSE p.id=p.id 
-                                         END
-                                      group by p.id, o.id
-
-                                  UNION ALL
-
-                                    /*-- MAO (+) */ 
-                                      select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_type as Unit,
-                                           0 as Beginning,
-                                           sum(case when maoip.qty_conv_cup > 0 then maoip.qty_conv_cup 
-                                             when maoip.qty_conv_bubuk > 0 then maoip.qty_conv_bubuk
-                                             when maoip.qty_conv_biang > 0 then maoip.qty_conv_biang
-                                             when maoip.qty_conv_makanan > 0 then maoip.qty_conv_makanan
-                                             else 0 end) 
-                                             as Debit,  
-                                           0 as Credit
-                                      from 
-                                       mitra_admission_order mao
-                                        join mitra_admission_order_item_paket maoip on maoip.mao_id=mao.id
-                                        join product p on maoip.product_id=p.id
-                                        join outlet o on o.id_mao=mao.id
-                                        join user u on mao.id_user=u.id
-                                      where 
-                                         /*REVIEW YA..*/
-                                         mao.submission_accepted = 1 AND
-                                         STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                                         o.id = '$outlet' AND
-                                         CASE
-                                           WHEN '".$product."' != '' THEN p.id = '$product' ELSE p.id=p.id 
-                                         END
-                                      group by p.id, o.id
-
-                                   UNION ALL
-                                       
-                                    /*-- Item PO (+) */   
-                                    /*-- Outlet Purchase Order (+) */ 
-                                    select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_type as Unit,
-                                         0 as Beginning,
-                                         sum(case when opoi.qty_conv_cup > 0 then opoi.qty_conv_cup 
-                                           when opoi.qty_conv_bubuk > 0 then opoi.qty_conv_bubuk
-                                           when opoi.qty_conv_biang > 0 then opoi.qty_conv_biang
-                                           when opoi.qty_conv_makanan > 0 then opoi.qty_conv_makanan
-                                           else 0 end) 
-                                           as Debit, 
-                                         0 as Credit
-
-                                    from
-                                      outlet_purchase_order_item opoi
-                                       join product p on opoi.product_id=p.id
-                                       join outlet_purchase_order opo on opoi.po_id=opo.id
-                                       join outlet_purchase_order_log opol on opol.id=opo.id
-                                       JOIN actor aopol on opol.po_verificator_id=aopol.id
-                                       JOIN outlet o on opo.outlet_id=o.id
-                                     where 
-                                       
-                                       aopol.step = 1 AND opo.doctype='PO' and ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                                       STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                                       o.id = '$outlet'  AND
-                                         CASE
-                                           WHEN '".$product."' != '' THEN p.id = '$product' ELSE p.id=p.id 
-                                         END
-                                       group by p.id, o.id
-                         
-                                   UNION ALL 
-
-                                    /*-- Item SO/JUAL (-) */   
-                                    /*-- Outlet Tenant (-) */ 
-                                    select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_type as Unit,
-                                         0 as Beginning,
-                                         0 as Debit,
-                                         sum(tti.quantity) as Credit
-
-                                    from
-                                      tenant_transaction_item tti
-                                       join product p on tti.product_id=p.id
-                                       left join tenant_transaction_order tto on tti.id=tto.id
-                                       left join cash_reg cr on tto.cash_register_id=cr.id
-                                       JOIN outlet o on tto.outlet_id=o.id
-                                     where 
-                                       STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' AND
-                                       /*SUDAH ADA FILTER VOID TRANSAKSI*/
-                                       tto.is_refound = 0 AND
-                                       o.id = '$outlet'  AND
-                                         CASE
-                                           WHEN '".$product."' != '' THEN p.id = '$product' ELSE p.id=p.id 
-                                         END
-                                       group by p.id, o.id                                            
-                                              
-                                  ) as x 
-                                  Group by x.ItemCode, x.ItemName, x.WarehouseCode, x.Unit
-                                ) as y
-                                Group by y.ItemCode, y.ItemName, y.Unit
-                              ) as z";
-        
-              $data['data'] =  $this->m_model->execSQL($sql1)->result_array();
-            
-              $this->load->view('api_report/report/v_excel_product_mutation', $data);
-              
-          break;            
-        }
-          
-        //   if (!empty($rs)){  
-        //     $result = [
-        //       'status'  => true,
-        //       'message' => 'data ditemukan',
-        //       'data'    => $rs, 
-        //   ]; 
-            
-        //   }else{
-        //     $result = [
-        //       'status'  => false,
-        //       'message' => 'data tidak ditemukan',
-        //       'data'      => [],
-        //   ];
-        // }
-           
-        //    //echo json_encode($recordset);
-        //   $this->response($result, REST_Controller::HTTP_OK);      
-      }
-
    
     function expense_get()
     {
@@ -2799,32 +1728,41 @@ class Report extends REST_Controller
         $firstDate = $pfirstdate;
         $lastDate = $plastdate;
 
-        $query = "/*-- Outlet Purchase Order --*/ 
-                SELECT 
-                    opo.id as id_po, opo.purchase_invoice as invoice, opo.purchase_date as date, pm.payment_method, opo.payment_amount_plus_tax as payment_amount,      
-                        (select 
-                          sum(payment_amount_plus_tax)
-                            
-                          FROM outlet_purchase_order opo
-                           JOIN outlet_purchase_order_log opol on opol.id=opo.id
-                           JOIN outlet o on opo.outlet_id=o.id
-                           left join actor aopolf on opol.payment_verificator_id=aopolf.id
-                          where 
-                           STR_TO_DATE(opo.purchase_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d') <= '$lastDate' and
-                           o.id = '$outlet' and opo.doctype = 'PO' and aopolf.step = 1              
-                        ) as total_payment_amount
+        $query = "SELECT 
+                    opo.id AS id_po, 
+                    opo.purchase_invoice AS invoice, 
+                    opo.purchase_date AS date, 
+                    pm.payment_method, 
+                    opo.payment_amount_plus_tax AS payment_amount,      
+                    (
+                        SELECT SUM(payment_amount_plus_tax)
+                        FROM outlet_purchase_order opo2
+                        JOIN outlet_purchase_order_log opol2 ON opol2.id = opo2.id
+                        JOIN outlet o2 ON opo2.outlet_id = o2.id
+                        LEFT JOIN actor aopolf2 ON opol2.payment_verificator_id = aopolf2.id
+                        WHERE STR_TO_DATE(opo2.purchase_date, '%Y-%m-%d') >= ?
+                          AND STR_TO_DATE(opo2.purchase_date, '%Y-%m-%d') <= ?
+                          AND o2.id = ?
+                          AND opo2.doctype = 'PO'
+                          AND aopolf2.step = 1
+                    ) AS total_payment_amount
+                FROM outlet_purchase_order opo
+                JOIN outlet_purchase_order_log opol ON opol.id = opo.id
+                JOIN outlet o ON opo.outlet_id = o.id
+                JOIN payment_method pm ON opo.payment_method_id = pm.id
+                LEFT JOIN actor aopolf ON opol.payment_verificator_id = aopolf.id
+                WHERE STR_TO_DATE(opo.purchase_date, '%Y-%m-%d') >= ?
+                  AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d') <= ?
+                  AND o.id = ?
+                  AND opo.doctype = 'PO'
+                  AND aopolf.step = 1
+                ORDER BY opo.purchase_date DESC
+                ";
 
-                      FROM outlet_purchase_order opo
-                       JOIN outlet_purchase_order_log opol on opol.id=opo.id
-                       JOIN outlet o on opo.outlet_id=o.id
-                       join payment_method pm on opo.payment_method_id=pm.id
-                       left join actor aopolf on opol.payment_verificator_id=aopolf.id
-                    where 
-                        STR_TO_DATE(opo.purchase_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d') <= '$lastDate' and
-                        o.id = '$outlet' and opo.doctype = 'PO' and aopolf.step = 1     
-                ORDER by opo.purchase_date DESC";
+                // Bind parameters
+        $params = [$firstDate, $lastDate, $outlet, $firstDate, $lastDate, $outlet];
 
-        $rs =  $this->m_model->execSQL($query)->result_array();
+        $rs =  $this->m_model->execSQL($query, $params)->result_array();
         
       
       if (!empty($rs)){  
@@ -2976,12 +1914,12 @@ class Report extends REST_Controller
                         
                       WHERE 
                          opo.doctype ='PO' AND
-                         opo.outlet_id = '$outlet' and
-                         ifnull(aopolf.step,0) = 1 AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate'
+                         opo.outlet_id = ? and
+                         ifnull(aopolf.step,0) = 1 AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') <= ?
                   ) as x
                    group by x.purchase_day";
 
-                $this->m_model->execSQL($query);
+                $this->m_model->execSQL($query, [$outlet, $firstDate, $lastDate]);
 
                 $query2 = "SELECT * FROM Temp";
                 $query3 = "SELECT sum(payment_amount) as total_payment_amount FROM Temp"; 
@@ -3055,8 +1993,8 @@ class Report extends REST_Controller
                              opo.doctype ='PO' AND
                              ifnull(opol.payment_verificator_id,0) != 0 AND
                                ifnull(aopolf.step,0) = 1 AND
-                               opo.outlet_id = '$outlet' and 
-                               STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate'
+                               opo.outlet_id = ? and 
+                               STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') <= ?
                             
                             group by w.warehouse_name
 
@@ -3076,8 +2014,8 @@ class Report extends REST_Controller
                              opo.doctype ='PO' AND
                              ifnull(opol.payment_verificator_id,0) != 0 AND
                                ifnull(aopolf.step,0) = 1 AND 
-                               opo.outlet_id = '$outlet' and
-                               STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate'
+                               opo.outlet_id = ? and
+                               STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') <= ?
                             
                             group by w.warehouse_name  
 
@@ -3087,8 +2025,8 @@ class Report extends REST_Controller
         
 
 
-            $data['dataSekretaris'] = $this->m_model->execSQL($query)->result_array();
-            $data['fieldSekretaris'] = $this->m_model->execSQL($query)->list_fields();                   
+            $data['dataSekretaris'] = $this->m_model->execSQL($query, [$outlet, $firstDate, $lastDate, $outlet, $firstDate, $lastDate])->result_array();
+            $data['fieldSekretaris'] = $this->m_model->execSQL($query, [$outlet, $firstDate, $lastDate, $outlet, $firstDate, $lastDate])->list_fields();                   
            
             foreach($data['dataSekretaris'] as $list) {
                $labelSekretaris[] = ($list['Warehouse_Name']);
@@ -3122,169 +2060,6 @@ class Report extends REST_Controller
 
   }
 
-  // function filterDataDriver($Case,$Bln,$Th){        
-  //       $firstDate = $Th.'-'.$Bln.'-'.'01'.' 00:00:00';
-  //       $lastDate =  $Th.'-'.$Bln.'-'.'31'.' 23:59:59';
-
-      
-  //           $query = "Select Name, Total_Hour, Total  
-  //                        from (
-                      
-  //                         /*-- Outlet Purchase Order (-) */ 
-  //                         select concat(u.first_name) as Name, TIMESTAMPDIFF(HOUR, opol.po_shipping_date, opol.po_shipped_date) AS Total_Hour,
-  //                              count(opo.id) as Total
-
-  //                        from
-  //                           outlet_purchase_order opo
-  //                            join outlet o on opo.outlet_id=o.id
-  //                            join mitra m on o.id_mitra = m.id
-  //                            join user u on m.id_user=u.id
-  //                            join outlet_purchase_order_log opol on opol.id=opo.id
-  //                            JOIN actor aopol on opol.po_verificator_id=aopol.id
-  //                          where 
-  //                            opo.doctype ='PO' AND
-  //                            aopol.step = 1 and
-  //                            ifnull(opol.pending_act,0) = 5 and
-  //                            STR_TO_DATE(opol.po_shipped_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(opol.po_shipped_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' and
-  //                            opol.shipper_id = '".$this->session->userdata('userid')."'
-  //                           group by o.outlet_address            
-                                    
-  //                       ) as x
-  //                       ORDER BY x.Total DESC
-  //                       Limit 3";     
-        
-  //       if ($Case == 1){  
-
-  //           $data['dataDriver'] = $this->m_model->execSQL($query)->result_array();
-  //           $data['fieldDriver'] = $this->m_model->execSQL($query)->list_fields();                   
-           
-  //           foreach($data['dataDriver'] as $list) {
-  //              $labelDriver[] = ($list['Name']);
-  //              $valueDriver[] = (float) ($list['Total']);             
-  //           }      
-
-  //           echo json_encode([
-  //                 'labelDriver' => $labelDriver,
-  //                 'valueDriver' => $valueDriver,
-  //           ]);
-      
-  //       }else  if ($Case == 2){
-
-  //           $data['data'] = $this->m_model->execSQL($query)->result_array();
-  //         $data['field'] = $this->m_model->execSQL($query)->list_fields();              
-       
-  //           $this->load->view($this->getRootModule() . '/v_box', $data);
-
-  //       }else  if ($Case == 3){
-          
-  //           $data['data'] = $this->m_model->execSQL($query)->result_array();
-  //         $data['field'] = $this->m_model->execSQL($query)->list_fields();              
-       
-  //         $this->load->view($this->getRootModule() . '/v_table', $data);
-  //      }
-
-
-  // }
-
-  // function filterDataLogistic($Case,$Bln,$Th){        
-  //       $firstDate = $Th.'-'.$Bln.'-'.'01'.' 00:00:00';
-  //       $lastDate =  $Th.'-'.$Bln.'-'.'31'.' 23:59:59';
-
-  //     if ($Case == 1 || $Case == 2){
-  //               $query = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as 
-  //                          Select ItemCode, ItemName, Unit, Warehouse, Total 
-  //                                from (
-                              
-  //                                 /*-- Outlet Purchase Order (+) */ 
-  //                                 select p.id as ItemCode, p.name as ItemName, p.product_unit as Unit, opo.warehouse_id as Warehouse,
-  //                                      sum(opoi.qty) as Total
-
-  //                                 from
-  //                                   outlet_purchase_order_item opoi
-  //                                    join product p on opoi.product_id=p.id
-  //                                    join outlet_purchase_order opo on opoi.po_id=opo.id
-  //                                    JOIN warehouse wopo on opo.warehouse_id=wopo.id
-  //                                    join outlet_purchase_order_log opol on opol.id=opo.id
-  //                                    JOIN actor aopol on opol.po_verificator_id=aopol.id
-  //                                  where 
-  //                                    opo.doctype ='PO' AND
-  //                                    ifnull(opol.po_verificator_id,0) != 0 AND ifnull(opol.pending_act,0) != 6 AND
-  //                                    aopol.step = 1 AND STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' and
-  //                                    wopo.warehouse_manager_id= '".$this->session->userdata('userid')."' 
-  //                                   group by p.id, p.product_unit, opo.warehouse_id                  
-                                            
-  //                               ) as x 
-  //                             Group by x.ItemCode, x.ItemName, x.Unit, x.Warehouse";
-                
-  //               $this->m_model->execSQL($query);
-
-  //               $query2  = " SELECT  
-  //                          p.*, p.name as ItemName, ifnull(t.Total,0) as Total 
-  //                           FROM product p 
-  //                            JOIN Temp t on t.ItemCode = p.id
-  //                             WHERE p.published = 1 and p.is_sall_to_outlet = 1";
-            
-  //           if ($Case == 1) {           
-  //               $query2 .= " ORDER by Total DESC
-  //                           Limit 3";
-  //           }else if ($Case == 2) {
-  //               $query2 .= " ORDER by Total ASC
-  //                           Limit 3";
-  //           }                           
-
-  //           $data['dataLogistic'] = $this->m_model->execSQL($query2)->result_array();
-  //           $data['fieldLogistic'] = $this->m_model->execSQL($query2)->list_fields();  
-
-  //            $sql5 = "DROP TABLE Temp";
-  //            $this->m_model->execSQL($sql5);                  
-          
-  //               foreach($data['dataLogistic'] as $list) {
-  //                  $labelLogistic[] = ($list['ItemName']);
-  //                  $valueLogistic[] = (float) ($list['Total']);             
-  //               }      
-
-  //               echo json_encode([
-  //                     'labelLogistic' => $labelLogistic,
-  //                     'valueLogistic' => $valueLogistic,
-  //               ]);
-
-      
-  //     }else if ($Case == 3){
-
-  //         $query = "Select name as NAMA_PRODUK, product_unit as UNIT, product_category_name as KATEGORI, price as HARGA, Total as JUMLAH_PENJUALAN  
-  //                        from (
-                      
-  //                         /*-- Outlet Purchase Order (-) */ 
-  //                         select p.name, p.product_unit, pc.product_category_name, p.price,
-  //                              sum(opoi.qty) as Total
-
-  //                         from
-  //                           outlet_purchase_order_item opoi
-  //                            join product p on opoi.product_id=p.id
-  //                            join product_category pc on p.product_category=pc.id
-  //                            join outlet_purchase_order opo on opoi.po_id=opo.id
-  //                            join warehouse wopo on opo.warehouse_id=wopo.id
-  //                            join outlet_purchase_order_log opol on opol.id=opo.id
-  //                            JOIN actor aopol on opol.po_verificator_id=aopol.id
-  //                          where 
-  //                            opo.doctype ='PO' AND
-  //                            ifnull(opol.po_verificator_id,0) != 0 AND ifnull(opol.pending_act,0) != 6 AND
-  //                            aopol.step = 1 AND STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') >= '$firstDate' AND STR_TO_DATE(opol.po_verification_date, '%Y-%m-%d %H:%i:%s') <= '$lastDate' and
-  //                            wopo.warehouse_manager_id= '".$this->session->userdata('userid')."'
-
-  //                           group by p.name, p.product_unit, pc.product_category_name, p.price            
-                                    
-  //                       ) as x
-  //                       ORDER by x.Total DESC
-  //                       Limit 3"; 
-        
-  //         $data['data'] = $this->m_model->execSQL($query)->result_array();
-  //         $data['field'] = $this->m_model->execSQL($query)->list_fields();              
-       
-  //         $this->load->view($this->getRootModule() . '/v_table', $data);
-  //     } 
-          
-  // }
- 
+  
   
 }

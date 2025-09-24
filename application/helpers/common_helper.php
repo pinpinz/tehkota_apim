@@ -97,6 +97,10 @@ if ( ! function_exists('ubahformatTgl')) {
 if (!function_exists('safeStr')) {
     function safeStr($str) {
         $CI =& get_instance();
+        // kalau null, jadikan string kosong
+        if ($str === null) {
+            $str = '';
+        }
         return $CI->db->escape($str); 
     }
 }
@@ -136,7 +140,7 @@ if (!function_exists('getBearerToken')) {
 
         // ambil string setelah "Bearer "
         $token = substr($bearer, (strpos($bearer, ' ', 0) + 1), strlen($bearer));
-        return safeStr($token); // gunakan fungsi escape string dari helper
+        return trim($token); // gunakan fungsi escape string dari helper
     }
 }
 
@@ -154,8 +158,8 @@ if (!function_exists('checkToken')) {
         }
 
         // query cek token dengan binding
-        $sql = "SELECT * FROM user_login WHERE token = $token";
-        $rs = $CI->db->query($sql)->row();
+        $sql = "SELECT * FROM user_login WHERE token = ?";
+        $rs = $CI->db->query($sql, [$token])->row();
 
         // kill sleep connections (opsional)
         $sql2 = "CALL sp_kill_all_sleep_connections";
@@ -176,5 +180,6 @@ if (!function_exists('get_interpolated_query')) {
         return $sql;
     }
 }
-
+// cara panggil fungsinya
+// $final_sql = get_interpolated_query($this->db, $sql, $bindings);
 //==============HERI=========================//

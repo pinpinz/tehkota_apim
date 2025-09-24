@@ -43,6 +43,7 @@ class Lookup_item_dashboard extends REST_Controller
 	function item_get()
 	{     
 		  $id = $this->input->get('item_category_id');
+		  
           $query = "SELECT p.*,pc.product_category_name, concat('".root_image()."', pm.image_media) as image_media, 
                     concat('".root_image()."', pm.image_media_outlet) as image_media_outlet, pm.image_media_file_type
                     FROM product p 
@@ -50,10 +51,10 @@ class Lookup_item_dashboard extends REST_Controller
                     LEFT JOIN product_media pm on pm.product_id = p.id 
                     WHERE p.published = 1 and p.is_sall_to_outlet = 1 and pc.product_category_name not like '%Cup%' and
                     CASE
-                     when '$id' != '' then pc.id = '".$id."'
-                     when '$id' = '' then pc.id = pc.id 
+                     when ? != '' then pc.id = ?
+                     when ? = '' then pc.id = pc.id 
                     END";
-          $rs = $this->m_model->execSQL($query)->result_array();
+          $rs = $this->m_model->execSQL($query, [$id, $id, $id])->result_array();
 
 	      if (!empty($rs)){  
 	        $result = [
