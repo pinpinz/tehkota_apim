@@ -112,9 +112,9 @@ class Purchase extends REST_Controller
 					$payment_method_id= $field_data['payment_method_id'];
 					$purchase_date    = date('Y-m-d H:i:s');   //ubahformatTgl(date($field_data['purchase_date'])); //.' '.date('H:i:s');
 					$warehouse_id 	  = $field_data['warehouse_id'];
-					$campaign_id_voucher = $field_data['campaign_id'];
-					$discount_percent_voucher = $field_data['discount_percent'];
-					$case_discount_voucher    = $field_data['case_discount'];
+					$campaign_id_voucher      = trim($field_data['campaign_id'] ?? 0);
+					$discount_percent_voucher = trim($field_data['discount_percent'] ?? 0);
+					$case_discount_voucher    = trim($field_data['case_discount'] ?? '');
 					$purchase_note    = $this->db->escape_str($field_data['purchase_note']);
 					$driver_category_id       = $field_data['driver_category_id'];
 					$shipping_amount  = $field_data['shipping_amount'];
@@ -406,9 +406,9 @@ class Purchase extends REST_Controller
 													            	$product_id = $list['product_id'];
 													            	$qty = $list['qty'];
 													            	$price = $list['price'];
-													            	$campaign_id 	  = $list['campaign_id'];
-																	$discount_percent = $list['discount_percent'];
-																	$case_discount    = $list['case_discount'];
+													            	$campaign_id 	  = trim($list['campaign_id'] ?? 0);
+																	$discount_percent = trim($list['discount_percent'] ?? 0);
+																	$case_discount    = trim($list['case_discount'] ?? '');
 													            	$purchase_note_item = $this->db->escape_str($list['purchase_note_item']);
 
 													            	if (!empty($list['bundling_qty'])){
@@ -586,9 +586,9 @@ class Purchase extends REST_Controller
 					$payment_method_id= $field_data['payment_method_id'];
 					$purchase_date_edit= date('Y-m-d H:i:s');
 					$warehouse_id 	  = $field_data['warehouse_id'];
-					$campaign_id_voucher = $field_data['campaign_id'];
-					$discount_percent_voucher = $field_data['discount_percent'];
-					$case_discount_voucher    = $field_data['case_discount'];
+					$campaign_id_voucher      = trim($field_data['campaign_id'] ?? 0);
+					$discount_percent_voucher = trim($field_data['discount_percent'] ?? 0);
+					$case_discount_voucher    = trim($field_data['case_discount'] ?? '');
 					$purchase_note    = $this->db->escape_str($field_data['purchase_note']);
 					$driver_category_id       = $field_data['driver_category_id'];
 					$shipping_amount  = $field_data['shipping_amount'];					
@@ -789,9 +789,9 @@ class Purchase extends REST_Controller
 													            	$product_id = $list['product_id'];
 													            	$qty = $list['qty'];
 													            	$price = $list['price'];
-													            	$campaign_id 	  = $list['campaign_id'];
-																	$discount_percent = $list['discount_percent'];
-																	$case_discount    = $list['case_discount'];
+													            	$campaign_id 	  = trim($list['campaign_id'] ?? 0);
+																	$discount_percent = trim($list['discount_percent'] ?? 0);
+																	$case_discount    = trim($list['case_discount'] ?? '');
 													            	$purchase_note_item = $this->db->escape_str($list['purchase_note_item']);
 			                                                        
 			                                                        if (!empty($list['bundling_qty'])){

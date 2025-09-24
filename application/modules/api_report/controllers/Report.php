@@ -1019,14 +1019,16 @@ class Report extends REST_Controller
 
     function incoming_get()
     {
-        $case  = $this->input->get('case');
-        $outlet  = $this->input->get('outlet');
-        $shipment = $this->input->get('shipment');
-        $user_cashier_id  = $this->input->get('user_cashier_id');
-        $product = $this->input->get('product');
-        $product_category = $this->input->get('product_category');
-        $firstDate = $this->input->get('firstdate').' 00:00:00';
-        $lastDate = $this->input->get('lastdate').' 23:59:59';
+        $case  = trim($this->input->get('case') ?? '');
+        $outlet  = trim($this->input->get('outlet') ?? '');
+        $shipment = trim($this->input->get('shipment') ?? '');
+        $user_cashier_id  = trim($this->input->get('user_cashier_id') ?? '');
+        
+        $product = trim($this->input->get('product') ?? '');
+        $product_category = trim($this->input->get('product_category') ?? '');
+
+        $firstDate = trim($this->input->get('firstdate').' 00:00:00' ?? '');
+        $lastDate = trim($this->input->get('lastdate').' 23:59:59' ?? '');
 
         $difference  = date_diff(date_create($firstDate), date_create($lastDate));
         
@@ -1502,81 +1504,76 @@ class Report extends REST_Controller
           break;                
           case "product":
               
-              $query = "SELECT p.id as product_id, p.product_category as product_category_id, 
-                        concat(p.name,' ',tti.case_discount,' ', case when tti.discount_percent = 0 then ' ' else concat(tti.discount_percent,'%') end) as product_name, 
-                        tti.case_discount, tti.discount_percent,
-                        sum(tti.quantity) total_qty_sold, sum(case
-                                                               when tti.bundling_qty = 0 then (tti.price * tti.quantity)
-                                                               when tti.bundling_qty > 0 then (tti.price * tti.bundling_qty)
-                                                              end) as total_payment_amount
-                        
+              $query = "SELECT 
+                            p.id as product_id, 
+                            p.product_category as product_category_id,
+                            CONCAT(
+                                p.name,' ',ifnull(tti.case_discount,''),' ',
+                                CASE WHEN ifnull(tti.discount_percent,0) = 0 THEN '' ELSE CONCAT(ifnull(tti.discount_percent,0) ,'%') END
+                            ) as product_name, 
+                            tti.case_discount, 
+                            tti.discount_percent,
+                            SUM(tti.quantity) total_qty_sold,
+                            SUM(
+                                CASE
+                                    WHEN tti.bundling_qty = 0 THEN (tti.price * tti.quantity)
+                                    ELSE (tti.price * tti.bundling_qty)
+                                END
+                            ) as total_payment_amount
                         FROM tenant_transaction_order tto
-                         join tenant_transaction_item tti on tto.id=tti.id
-                         join cash_reg cr on tto.cash_register_id=cr.id
-                         JOIN outlet o on cr.outlet_id=o.id
-                         join product p on tti.product_id=p.id
-                         join product_category pc on p.product_category=pc.id and pc.non_stock=0 /*and pc.product_category_name not like '%Cup%'*/
-                        where 
-                         CASE 
-                             WHEN ? != ''and ? != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= ? AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= ?
-                             WHEN ? = ''and ? = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
-                         END
-                         AND    
-                         tto.is_refound = 0 AND
-                         o.id = ? AND
-                        CASE 
-                             WHEN ? != '' or ? != null THEN cr.open_by = ?
-                             WHEN ? = '' or ? = null THEN cr.open_by = cr.open_by
-                        END
-                        AND
-                         CASE 
-                            WHEN ? != '' or ? != null THEN tto.shipment = ?
-                            WHEN ? = '' or ? = null THEN tto.shipment = tto.shipment
-                         END 
-                        AND    
-                        CASE 
-                         WHEN ? != '' and ? = '' THEN p.id = ?
-                         WHEN ? = '' and ? != '' THEN p.product_category = ?
-                         WHEN ? = '' and ? = '' THEN p.id=p.id and p.product_category=p.product_category
-                         WHEN ? != '' and ? != '' THEN p.id = ? and p.product_category = ?
-                        END
-                         group by p.id, p.product_category, p.name, tti.case_discount, tti.discount_percent
-                         order by tti.index";
+                        JOIN tenant_transaction_item tti ON tto.id = tti.id
+                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                        JOIN outlet o ON cr.outlet_id = o.id
+                        JOIN product p ON tti.product_id = p.id
+                        JOIN product_category pc ON p.product_category = pc.id AND pc.non_stock = 0
+                        WHERE 
+                            (
+                                (? != '' AND ? != '' AND tto.transaction_date >= ? AND tto.transaction_date <= ?)
+                                OR (? = '' AND ? = '' AND tto.transaction_date <= NOW())
+                            )
+                            AND tto.is_refound = 0
+                            AND o.id = ?
+                            AND (? = '' OR cr.open_by = ?)
+                            AND (? = '' OR tto.shipment = ?)
+                            AND (
+                                (? != '' AND ? = ''  AND p.id = ?)
+                                OR (? = ''  AND ? != '' AND p.product_category = ?)
+                                OR (? = ''  AND ? = '')
+                                OR (? != '' AND ? != '' AND p.id = ? AND p.product_category = ?)
+                            )
+                        GROUP BY p.id, p.product_category, p.name, tti.case_discount, tti.discount_percent
+                        ORDER BY tti.index
+                        ";
 
-                      // Binding parameters
               $params = [
-                          $firstDate, $lastDate, $firstDate, $lastDate,
-                          $firstDate, $lastDate,
-                          $outlet,
-                          
-                          $user_cashier_id, $user_cashier_id, $user_cashier_id,
-                          $user_cashier_id, $user_cashier_id,
-                          
-                          $shipment, $shipment, $shipment,
-                          $shipment, $shipment,
-
-                          $product, $product_category, $product,
-                          $product, $product_category, $product_category,
-                          $product, $product_category,
-                          $product, $product_category, $product, $product_category
-                      ];
+                            // tanggal
+                            $firstDate, $lastDate, $firstDate, $lastDate,
+                            $firstDate, $lastDate,
+                            // outlet
+                            $outlet,
+                            // cashier
+                            $user_cashier_id, $user_cashier_id,
+                            // shipment
+                            $shipment, $shipment,
+                            // produk & kategori
+                            $product, $product_category, $product,
+                            $product, $product_category, $product_category,
+                            $product, $product_category,
+                            $product, $product_category, $product, $product_category
+                        ];
 
               
               $rs =  $this->m_model->execSQL($query, $params)->result_array(); 
+
+              // $final_sql = get_interpolated_query($this->db, $query, $params);
           
           break;
           case "category":
 
               $query = "SELECT 
                           p.product_category AS product_category_id,
-                          pc.product_category_name,
-                          SUM(tti.quantity) AS total_qty_sold,
-                          SUM(
-                              CASE
-                                  WHEN tti.bundling_qty = 0 THEN (tti.price * tti.quantity)
-                                  ELSE (tti.price * tti.bundling_qty)
-                              END
-                          ) AS total_payment_amount
+                          pc.product_category_name
+                          
                       FROM tenant_transaction_order tto
                       JOIN tenant_transaction_item tti ON tto.id = tti.id
                       JOIN cash_reg cr ON tto.cash_register_id = cr.id
@@ -1587,13 +1584,6 @@ class Report extends REST_Controller
                         AND o.id = ?
                         AND (? IS NULL OR ? = '' OR cr.open_by = ?)
                         AND (? IS NULL OR ? = '' OR tto.shipment = ?)
-                        AND (
-                            (? != '' AND ? = '' AND p.id = ?)
-                            OR (? = '' AND ? != '' AND p.product_category = ?)
-                            OR (? = '' AND ? = '' )
-                            OR (? != '' AND ? != '' AND p.id = ? AND p.product_category = ?)
-                        )
-                        AND tto.transaction_date <= NOW()
                       GROUP BY p.product_category, pc.product_category_name
                       ";
 
@@ -1601,10 +1591,8 @@ class Report extends REST_Controller
               $params = [
                           $outlet,
                           $user_cashier_id, $user_cashier_id, $user_cashier_id, // filter cashier
-                          $shipment, $shipment, $shipment, // filter shipment
-                          $product, $product_category, $product, // product/category conditions
-                          $product, $product_category, $product_category,
-                          $product, $product_category, $product, $product_category
+                          $shipment, $shipment, $shipment // filter shipment
+                         
                       ];
               
               $rs =  $this->m_model->execSQL($query, $params)->result_array(); 
@@ -1735,21 +1723,22 @@ class Report extends REST_Controller
           ];
       }
         
+        // var_dump($final_sql);
         $this->response($result, REST_Controller::HTTP_OK);      
     }
 
     function export_excel_get()
     {
-        $case = $this->input->get('case');
-        $outlet = $this->input->get('outlet');
-        $user_cashier_id = $this->input->get('user_cashier_id');
-        $product = $this->input->get('product');
-        $product_category = $this->input->get('product_category');
-        $firstDate = $this->input->get('firstdate').' 00:00:00';
-        $lastDate = $this->input->get('lastdate').' 23:59:59';
+        $case = safeStr($this->input->get('case'));
+        $outlet = safeInt($this->input->get('outlet'));
+        $user_cashier_id = safeStr($this->input->get('user_cashier_id'));
+        $product = safeStr($this->input->get('product'));
+        $product_category = safeStr($this->input->get('product_category'));
+        $firstDate = safeStr($this->input->get('firstdate').' 00:00:00');
+        $lastDate = safeStr($this->input->get('lastdate').' 23:59:59');
       
         switch ($case) {
-          case "pendapatan":
+          case "'pendapatan'":
             $query = "SELECT tto.transaction_date, o.id as outlet_id, tto.id as so_id, tto.invoice_num, tto.payment_amount_plus_tax as payment_amount, pmm.payment_method, u.first_name, u.lastname
                        FROM tenant_transaction_order tto
                        join payment_method_mitra pmm on tto.payment_method = pmm.id
@@ -1760,14 +1749,14 @@ class Report extends REST_Controller
                       where
                        tto.is_refound = 0 AND 
                        CASE 
-                           WHEN '$user_cashier_id' != '' or '$user_cashier_id' != null THEN cr.open_by = '$user_cashier_id'
-                           WHEN '$user_cashier_id' = '' or '$user_cashier_id' = null THEN cr.open_by = cr.open_by
+                           WHEN $user_cashier_id != '' or $user_cashier_id != null THEN cr.open_by = $user_cashier_id
+                           WHEN $user_cashier_id = '' or $user_cashier_id = null THEN cr.open_by = cr.open_by
                        END 
                         AND   
                         cr.outlet_id = '".$outlet."' and
                         CASE 
-                             WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                             WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                             WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= $firstDate AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= $lastDate
+                             WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
                         END";
             
             $data['data'] =  $this->m_model->execSQL($query)->result_array();
@@ -1775,20 +1764,20 @@ class Report extends REST_Controller
             $this->load->view('api_report/report/v_excel_so', $data);            
                  
           break;
-          case "product":
+          case "'product'":
             $query .= "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as ";
             $query .= "SELECT * 
                        FROM ( 
                                SELECT CASE 
-                                   WHEN '$firstDate' != '' then '$firstDate'
-                                   WHEN '$firstDate' = '' then DATE(NOW())
+                                   WHEN $firstDate != '' then $firstDate
+                                   WHEN $firstDate = '' then DATE(NOW())
                                END as start_date, 
                                CASE 
-                                   WHEN '$lastDate' != '' then '$lastDate'
-                                   WHEN '$lastDate' = '' then DATE(NOW())
+                                   WHEN $lastDate != '' then $lastDate
+                                   WHEN $lastDate = '' then DATE(NOW())
                                END as end_date,
 
-                          '$outlet' as outlet_id, ItemCode as product_id, ItemName as product_name, Credit as sold, ifnull(sum(Beginning+Debit-Credit),0) as balance
+                          $outlet as outlet_id, ItemCode as product_id, ItemName as product_name, Credit as sold, ifnull(sum(Beginning+Debit-Credit),0) as balance
                                 FROM (
                                    
                                 select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
@@ -1811,11 +1800,11 @@ class Report extends REST_Controller
                                     where 
                                        id.Void = 0 AND
                                        CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') < '$firstDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') < NOW()
+                                         WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') < $firstDate
+                                         WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') < NOW()
                                        END
                                        AND  
-                                       o.id = '$outlet'
+                                       o.id = $outlet
                                     group by p.id, o.id
                                         
                 
@@ -1835,11 +1824,11 @@ class Report extends REST_Controller
                                   where 
                                      it.Void = 0 AND
                                      CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(it.Date, '%Y-%m-%d') < '$firstDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') < NOW()
+                                         WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(it.Date, '%Y-%m-%d') < $firstDate
+                                         WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') < NOW()
                                      END
                                      AND
-                                     o.id = '$outlet'
+                                     o.id = $outlet
                                     group by p.id, o.id
 
 
@@ -1866,11 +1855,11 @@ class Report extends REST_Controller
                                        /*REVIEW YA..*/
                                        mao.submission_accepted = 1 AND
                                        CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d') < '$firstDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') < NOW()
+                                         WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d') < $firstDate
+                                         WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') < NOW()
                                        END
                                        AND   
-                                       o.id = '$outlet'
+                                       o.id = $outlet
                                     group by p.id, o.id
 
                                  UNION ALL
@@ -1900,11 +1889,11 @@ class Report extends REST_Controller
                                      ifnull(opol.po_verificator_id,0) != 0 AND
                                      aopol.step = 1 AND ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
                                      CASE 
-                                      WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d') < '$firstDate'
-                                      WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') < NOW()
+                                      WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d') < $firstDate
+                                      WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') < NOW()
                                      END
                                      AND   
-                                     o.id = '$outlet'
+                                     o.id = $outlet
                                      group by p.id, o.id
                        
                                 UNION ALL 
@@ -1926,12 +1915,12 @@ class Report extends REST_Controller
                                    where 
                                      /*SUDAH ADA FILTER VOID TRANSAKSI*/  
                                      CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') < '$firstDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') < NOW()
+                                         WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') < $firstDate
+                                         WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') < NOW()
                                      END
                                       AND 
                                      tto.is_refound = 0 AND
-                                     o.id = '$outlet'
+                                     o.id = $outlet
                                      group by p.id, o.id   
                                 
                                  UNION ALL
@@ -1955,11 +1944,11 @@ class Report extends REST_Controller
                                   where 
                                      id.Void = 0 AND
                                      CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= '$lastDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                                         WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(id.Date, '%Y-%m-%d') >= $firstDate AND STR_TO_DATE(id.Date, '%Y-%m-%d') <= $lastDate
+                                         WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(id.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
                                      END
                                      AND     
-                                     o.id = '$outlet'
+                                     o.id = $outlet
                                   group by p.id, o.id
 
                               UNION ALL 
@@ -1978,11 +1967,11 @@ class Report extends REST_Controller
                                   where 
                                      it.Void = 0 AND
                                      CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(it.Date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(it.Date, '%Y-%m-%d') <= '$lastDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                                         WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(it.Date, '%Y-%m-%d') >= $firstDate AND STR_TO_DATE(it.Date, '%Y-%m-%d') <= $lastDate
+                                         WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(it.Date, '%Y-%m-%d %H:%i:%s') <= NOW()
                                      END
                                      AND
-                                     o.id = '$outlet'
+                                     o.id = $outlet
                                     group by p.id, o.id
 
                               UNION ALL
@@ -2008,11 +1997,11 @@ class Report extends REST_Controller
                                        /*REVIEW YA..*/
                                        mao.submission_accepted = 1 AND
                                        CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d') <= '$lastDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                                         WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d') >= $firstDate AND STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d') <= $lastDate
+                                         WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(mao.shipping_arrival_date, '%Y-%m-%d %H:%i:%s') <= NOW()
                                        END
                                        AND     
-                                       o.id = '$outlet'
+                                       o.id = $outlet
                                     group by p.id, o.id
 
                                  UNION ALL
@@ -2042,11 +2031,11 @@ class Report extends REST_Controller
                                      ifnull(opol.po_verificator_id,0) != 0 AND
                                      aopol.step = 1 AND ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
                                      CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(opol.po_received_date, '%Y-%m-%d') <= '$lastDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                                         WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d') >= $firstDate AND STR_TO_DATE(opol.po_received_date, '%Y-%m-%d') <= $lastDate
+                                         WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(opol.po_received_date, '%Y-%m-%d %H:%i:%s') <= NOW()
                                      END
                                      AND    
-                                     o.id = '$outlet'
+                                     o.id = $outlet
                                      group by p.id, o.id
                        
                                  UNION ALL 
@@ -2068,12 +2057,12 @@ class Report extends REST_Controller
                                    where 
                                      /*SUDAH ADA FILTER VOID TRANSAKSI*/  
                                      CASE 
-                                         WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                                         WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                                         WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= $firstDate AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= $lastDate
+                                         WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= NOW() AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
                                      END
                                       AND
                                      tto.is_refound = 0 AND
-                                     o.id = '$outlet'
+                                     o.id = $outlet
                                      group by p.id, o.id                                            
                                             
                                 ) as x 
@@ -2100,22 +2089,22 @@ class Report extends REST_Controller
                              join user u on cr.open_by=u.id
                             where 
                              CASE 
-                                 WHEN '$firstDate' != ''and '$lastDate' != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= '$firstDate' AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= '$lastDate'
-                                 WHEN '$firstDate' = ''and '$lastDate' = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
+                                 WHEN $firstDate != ''and $lastDate != '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') >= $firstDate AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d') <= $lastDate
+                                 WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
                              END
                              AND    
                              tto.is_refound = 0 AND
-                             o.id = '$outlet' AND
+                             o.id = $outlet AND
                             CASE 
-                                 WHEN '$user_cashier_id' != '' or '$user_cashier_id' != null THEN cr.open_by = '$user_cashier_id'
-                                 WHEN '$user_cashier_id' = '' or '$user_cashier_id' = null THEN cr.open_by = cr.open_by
+                                 WHEN $user_cashier_id != '' or $user_cashier_id != null THEN cr.open_by = $user_cashier_id
+                                 WHEN $user_cashier_id = '' or $user_cashier_id = null THEN cr.open_by = cr.open_by
                             END
                             AND    
                             CASE 
-                             WHEN '$product' != '' and '$product_category' = '' THEN p.id = '$product'
-                             WHEN '$product' = '' and '$product_category' != '' THEN p.product_category = '$product_category'
-                             WHEN '$product' = '' and '$product_category' = '' THEN p.id=p.id and p.product_category=p.product_category
-                             WHEN '$product' != '' and '$product_category' != '' THEN p.id = '$product' and p.product_category = '$product_category'
+                             WHEN $product != '' and $product_category = '' THEN p.id = $product
+                             WHEN $product = '' and $product_category != '' THEN p.product_category = $product_category
+                             WHEN $product = '' and $product_category = '' THEN p.id=p.id and p.product_category=p.product_category
+                             WHEN $product != '' and $product_category != '' THEN p.id = $product and p.product_category = $product_category
                             END
                           group by p.id, p.product_category, p.name, u.first_name
                         ) as y
@@ -2124,7 +2113,7 @@ class Report extends REST_Controller
             //$query2 = "SELECT * FROM Temp";                      
             
             //$rs =  $this->m_model->execSQL($query2)->result_array();
-            //var_dump($rs);
+            // var_dump($query1);
 
             $data['data'] =  $this->m_model->execSQL($query1)->result_array();
             

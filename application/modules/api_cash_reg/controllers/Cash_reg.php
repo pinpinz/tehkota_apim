@@ -199,7 +199,7 @@ class Cash_reg extends REST_Controller
 							        $activity = $rs_activity->activity;
 
 							        $queryLog2 = "INSERT INTO tlog_mitra (user_id, is_table_id, is_table, datestamp, activity) values
-							                     (?, ?, 'cash_reg', ?, ?)";
+							                     (?, ?, ?, ?, ?)";
 							                     $this->m_model->execSQL($queryLog2, [$close_by, $rs1->id, 'cash_reg', $end_date, $activity]);
 							        //=======================INSERT LOG=================================//
 						        

@@ -193,15 +193,17 @@ class Lookup extends REST_Controller
 
     function campaign_detail_get()
 	{
-		  $case = $this->input->get('case');
+		  $case = safeStr($this->input->get('case'));
+
           $case_discount = $this->input->get('case_discount');
           $outlet = $this->input->get('outlet');
           $campaign = $this->input->get('campaign');
-          $shipment = $this->input->get('shipment');
+          
+          $shipment = safeInt($this->input->get('shipment'));
 
           $lastDate = date('Y-m-d H:i:s');
 
-          if ($case == 'so'){
+          if ($case == "'so'"){
               
 	          $query0 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp_vcpa as 
 	                  select vpcpa.* 
@@ -221,7 +223,7 @@ class Lookup extends REST_Controller
 
 			     $this->m_model->execSQL($queryB2, [$cmbWarehouse]);
 
-          }else if ($case == 'po'){
+          }else if ($case == "'po'"){
 
 	          $query0 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp_vcpa as 
 	                  select vpcpa.* 
@@ -257,7 +259,7 @@ class Lookup extends REST_Controller
           } 
 
           switch ($case_discount) {
-         	case "diskon":
+         	case "'diskon'":
 
                     $query = "SET @arr_product_id = (SELECT product_id
                                                        FROM campaign 
@@ -324,31 +326,31 @@ class Lookup extends REST_Controller
 		                                      ((ifnull(tvcpa.up_price,0) + p.price) - (((ifnull(tvcpa.up_price,0) + p.price) * c.discount_percent) / 100)) as price,  
 
 		                                        CASE
-				                                  when '$case' = 'po' then 
+				                                  when $case = 'po' then 
                                                     (ifnull(tvcpa.up_price,0) + p.price)
-				                                  when '$case' = 'so' then 
+				                                  when $case = 'so' then 
                                                      CASE
 		                                             WHEN
-		                                              '$shipment' = null or '$shipment' = '' then 
+		                                              $shipment = null or $shipment = '' then 
 				                                       (ifnull(tvcpa.up_sell_price,0) + p.sell_price)  
 		                                             WHEN 
-		                                               '$shipment' = 'take_away' then
+		                                               $shipment = 'take_away then
 		                                               (ifnull(tvcpa.up_sell_price,0) + p.sell_price) 
 		                                             WHEN 
-		                                               '$shipment' != 'take_away' then   
+		                                               $shipment != 'take_away then   
 				                                       (ifnull(tvcpa.up_sell_price_online,0) + p.sell_price_online)
 		                                             end
                                                END as price_normal,
 
 		                                    CASE
                                              WHEN
-                                              '$shipment' = null or '$shipment' = '' then 
+                                              $shipment = null or $shipment = '' then 
 		                                       ((ifnull(tvcpa.up_sell_price,0) + p.sell_price) - (((ifnull(tvcpa.up_sell_price,0) + p.sell_price) * c.discount_percent) / 100))  
                                              WHEN 
-                                               '$shipment' = 'take_away' then
+                                               $shipment = 'take_away' then
                                                ((ifnull(tvcpa.up_sell_price,0) + p.sell_price) - (((ifnull(tvcpa.up_sell_price,0) + p.sell_price) * c.discount_percent) / 100)) 
                                              WHEN 
-                                               '$shipment' != 'take_away' then   
+                                               $shipment != 'take_away' then   
 		                                       ((ifnull(tvcpa.up_sell_price_online,0) + p.sell_price_online) - (((ifnull(tvcpa.up_sell_price_online,0) + p.sell_price_online) * c.discount_percent) / 100))
                                              end as sell_price, 
 
@@ -356,14 +358,14 @@ class Lookup extends REST_Controller
 
 		                                    c.qty_max, c.grand_total_min, 1 as qty, p.qty_conv_cup, p.qty_conv_biang, p.qty_conv_bubuk, p.qty_conv_makanan, 
 		                                           CASE
-				                                     when '$case' = 'po' then concat('".root_image()."', pm.image_media) 
-				                                     when '$case' = 'so' then concat('".root_image()."', pm.image_media_outlet) 
+				                                     when $case = 'po' then concat('".root_image()."', pm.image_media) 
+				                                     when $case = 'so' then concat('".root_image()."', pm.image_media_outlet) 
 				                                   END as image_media, 
 				                                     c.id as campaign_id, c.campaign_name, c.start_date, c.end_date, c.discount_percent, p.product_type, pc.non_stock,
 				                                      CASE 
-				                                       when '$case' = 'po' then 
+				                                       when $case = 'po' then 
                                                          ifnull(t.Balance,0)
-                                                       when '$case' = 'so' then
+                                                       when $case = 'so' then
 					                                       CASE
 										                    WHEN 
 										                     p.product_type = 'biang teh' THEN 1000000
@@ -375,7 +377,7 @@ class Lookup extends REST_Controller
                                                        END
 									                  as Balance, 
 		                                     CASE
-				                                     when '$case' = 'po' then 
+				                                     when $case = 'po' then 
 					                                                   (select COUNT(distinct opoi.po_id) as sold 					
 				                                      					 from outlet_purchase_order_item opoi
 				                                      					  JOIN outlet_purchase_order_log opol on opol.id=opoi.po_id
@@ -392,7 +394,7 @@ class Lookup extends REST_Controller
 												                         AND 
 																	     opoi.doctype = 'PO' AND opoi.reff_id = 0)
 
-				                                     when '$case' = 'so' then 
+				                                     when $case = 'so' then 
 				                                      					  (select COUNT(distinct tti.id) as sold 					
                                                                             from tenant_transaction_item tti
                                                                              join cash_reg cr on tti.cash_register_id=cr.id
@@ -456,7 +458,7 @@ class Lookup extends REST_Controller
 				   // $final_sql = get_interpolated_query($this->db, $query2, $bindings);
          
             break;
-            case "bundling":
+            case "'bundling'":
 
                     $query2 = "SELECT c.id as id, 0 as parent_id,
 		                                '' as product_id, '' as product_name, '' as diskripsi, '' as price, '' as price_normal, '' as sell_price, '' as sell_price_online, '' as qty_max, '' as grand_total_min, '' as qty, '' as qty_conv_cup, '' as qty_conv_biang, '' as qty_conv_bubuk, '' as qty_conv_makanan,
@@ -500,25 +502,25 @@ class Lookup extends REST_Controller
                                                END as price,
                                                
                                                CASE
-				                                  when '$case' = 'po' then 
+				                                  when $case = 'po' then 
                                                     (ifnull(tvcpa.up_price,0) + p.price)
-				                                  when '$case' = 'so' then 
+				                                  when $case = 'so' then 
                                                     CASE
 		                                             WHEN
-		                                              '$shipment' = null or '$shipment' = '' then 
+		                                              $shipment = null or $shipment' = '' then 
 				                                       (ifnull(tvcpa.up_sell_price,0) + p.sell_price)  
 		                                             WHEN 
-		                                               '$shipment' = 'take_away' then
+		                                               $shipment = 'take_away' then
 		                                               (ifnull(tvcpa.up_sell_price,0) + p.sell_price) 
 		                                             WHEN 
-		                                               '$shipment' != 'take_away' then   
+		                                               $shipment != 'take_away' then   
 				                                       (ifnull(tvcpa.up_sell_price_online,0) + p.sell_price_online)
 		                                             end
                                                END as price_normal,       
                                                
                                             CASE
                                              WHEN
-                                              '$shipment' = null or '$shipment' = '' then    
+                                              $shipment = null or $shipment = '' then    
 	                                               CASE
 					                                  when cib.sell_price = 0 then
 			                                             ifnull(cib.sell_price,0) 
@@ -526,7 +528,7 @@ class Lookup extends REST_Controller
 	                                                     ifnull(tvcpa.up_sell_price,0) + cib.sell_price 
 	                                               END  
 	                                         WHEN 
-                                              '$shipment' = 'take_away' then   
+                                              $shipment = 'take_away' then   
 	                                               CASE
 					                                  when cib.sell_price = 0 then
 			                                             ifnull(cib.sell_price,0) 
@@ -534,7 +536,7 @@ class Lookup extends REST_Controller
 	                                                     ifnull(tvcpa.up_sell_price,0) + cib.sell_price 
 	                                               END 
 	                                        WHEN 
-                                              '$shipment' != 'take_away' then       
+                                              $shipment != 'take_away' then       
 	                                               CASE
 					                                  when cib.sell_price_online = 0 then
 			                                             ifnull(cib.sell_price_online,0) 
@@ -551,11 +553,11 @@ class Lookup extends REST_Controller
 	                                               END as sell_price_online,      
 
 		                                      c.qty_max, c.grand_total_min, cib.qty, (p.qty_conv_cup * cib.qty) as qty_conv_cup, (p.qty_conv_biang * cib.qty) as qty_conv_biang, (p.qty_conv_bubuk * cib.qty) as qty_conv_bubuk, (p.qty_conv_makanan * cib.qty) as qty_conv_makanan, CASE
-				                                     when '$case' = 'po' then concat('".root_image()."', pm.image_media) when '$case' = 'so' then concat('".root_image()."', pm.image_media_outlet) END as image_media, c.id as campaign_id, c.campaign_name, c.start_date, c.end_date, c.discount_percent, p.product_type, pc.non_stock, 
+				                                     when $case = 'po' then concat('".root_image()."', pm.image_media) when $case = 'so' then concat('".root_image()."', pm.image_media_outlet) END as image_media, c.id as campaign_id, c.campaign_name, c.start_date, c.end_date, c.discount_percent, p.product_type, pc.non_stock, 
 				                                       CASE 
-				                                       when '$case' = 'po' then 
+				                                       when $case = 'po' then 
                                                          ifnull(t.Balance,0)
-                                                       when '$case' = 'so' then
+                                                       when $case = 'so' then
 					                                       CASE
 										                    WHEN 
 										                     p.product_type = 'biang teh' THEN 1000000
@@ -567,7 +569,7 @@ class Lookup extends REST_Controller
                                                        END
 									                  as Balance, 
 		                                     CASE
-				                                     when '$case' = 'po' then 
+				                                     when $case = 'po' then 
 				                                                       (select COUNT(distinct opoi.po_id) as sold 					
 				                                      					 from outlet_purchase_order_item opoi
 				                                      					  JOIN outlet_purchase_order_log opol on opol.id=opoi.po_id
@@ -584,7 +586,7 @@ class Lookup extends REST_Controller
 												                         AND 
 																	     opoi.doctype = 'PO' AND opoi.reff_id = 0)
 
-				                                     when '$case' = 'so' then 
+				                                     when $case = 'so' then 
 																		  (select COUNT(distinct tti.id) as sold 					
                                                                             from tenant_transaction_item tti
                                                                              join cash_reg cr on tti.cash_register_id=cr.id
@@ -653,7 +655,7 @@ class Lookup extends REST_Controller
                    $rs = $this->buildTree($recordset, 'parent_id', 'id');
 
             break;
-            case "voucher":
+            case "'voucher'":
 
                     $query = "SET @arr_product_id = (SELECT product_id
                                                        FROM campaign 
@@ -704,22 +706,22 @@ class Lookup extends REST_Controller
 
                                                   CASE
 								                   WHEN
-								                    '$shipment' = null or '$shipment' = '' then 
+								                    $shipment = null or $shipment = '' then 
 				                                       (p.sell_price - ((p.sell_price * c.discount_percent) / 100))
 				                                   WHEN 
-                   									'$shipment' = 'take_away' then  
+                   									$shipment = 'take_away' then  
                    									   (p.sell_price - ((p.sell_price * c.discount_percent) / 100))
                    								   WHEN 
-                                                    '$shipment' != 'take_away' then 	  
+                                                    $shipment != 'take_away' then 	  
 				                                       (p.sell_price_online - ((p.sell_price_online * c.discount_percent) / 100))
 				                                   END as sell_price, 
                                                     
                                                     (p.sell_price_online - ((p.sell_price_online * c.discount_percent) / 100)) as sell_price_online,
 
 				                                    c.qty_max, c.grand_total_min, '' as qty, p.qty_conv_cup, p.qty_conv_biang, p.qty_conv_bubuk, p.qty_conv_makanan, CASE
-				                                     when '$case' = 'po' then concat('".root_image()."', pm.image_media) when '$case' = 'so' then concat('".root_image()."', pm.image_media_outlet) END as image_media, c.id as campaign_id, c.campaign_name, c.start_date, c.end_date, c.discount_percent,
+				                                     when $case = 'po' then concat('".root_image()."', pm.image_media) when $case = 'so' then concat('".root_image()."', pm.image_media_outlet) END as image_media, c.id as campaign_id, c.campaign_name, c.start_date, c.end_date, c.discount_percent,
 				                                     CASE
-						                                     when '$case' = 'po' then 
+						                                     when $case = 'po' then 
 							                                                   (select COUNT(distinct opo.id) as sold 					
 						                                      					 from outlet_purchase_order opo
 																			      JOIN outlet_purchase_order_log opol on opol.id=opo.id
@@ -736,7 +738,7 @@ class Lookup extends REST_Controller
 														                         AND 
 																			     opo.doctype = 'PO' AND opo.reff_id = 0)
 
-						                                     when '$case' = 'so' then 
+						                                     when $case = 'so' then 
 						                                      					  (select COUNT(distinct tto.id) as sold 					
 						                                      					  	from tenant_transaction_order tto
 		                                                                             join cash_reg cr on tto.cash_register_id=cr.id
@@ -1242,11 +1244,7 @@ class Lookup extends REST_Controller
 			                           left join user_internal ui on opol.shipper_id=ui.id
 		                                where
 	                                       opo.doctype = 'PO' and opo.outlet_id = ?
-	                                       /*
-	                                       CASE
-				                             WHEN '$outlet' != '' THEN opo.outlet_id = '$outlet' ELSE opo.outlet_id=opo.outlet_id 
-				                           END
-				                           */ 
+	                                      
 				                          AND
 				                          CASE
 				                             WHEN ifnull(u.id,0) != 0 THEN
@@ -1379,11 +1377,7 @@ class Lookup extends REST_Controller
 			 	                   left join outlet_purchase_order opopr on opo.id=opopr.reff_id
 	                                where
 	                                    opo.doctype = 'PO' and opo.outlet_id = ?
-	                                       /*
-	                                       CASE
-				                             WHEN '$outlet' != '' THEN opo.outlet_id = '$outlet' ELSE opo.outlet_id=opo.outlet_id 
-				                           END
-				                           */ 
+	                                       
 				                         AND 
 
 				                         CASE
