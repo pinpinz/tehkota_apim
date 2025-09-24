@@ -1729,6 +1729,8 @@ class Report extends REST_Controller
 
     function export_excel_get()
     {
+        $case_or = $this->input->get('case');
+
         $case = safeStr($this->input->get('case'));
         $outlet = safeInt($this->input->get('outlet'));
         $user_cashier_id = safeStr($this->input->get('user_cashier_id'));
@@ -1737,8 +1739,8 @@ class Report extends REST_Controller
         $firstDate = safeStr($this->input->get('firstdate').' 00:00:00');
         $lastDate = safeStr($this->input->get('lastdate').' 23:59:59');
       
-        switch ($case) {
-          case "'pendapatan'":
+        switch ($case_or) {
+          case "pendapatan":
             $query = "SELECT tto.transaction_date, o.id as outlet_id, tto.id as so_id, tto.invoice_num, tto.payment_amount_plus_tax as payment_amount, pmm.payment_method, u.first_name, u.lastname
                        FROM tenant_transaction_order tto
                        join payment_method_mitra pmm on tto.payment_method = pmm.id
@@ -1764,7 +1766,7 @@ class Report extends REST_Controller
             $this->load->view('api_report/report/v_excel_so', $data);            
                  
           break;
-          case "'product'":
+          case "product":
             $query .= "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as ";
             $query .= "SELECT * 
                        FROM ( 

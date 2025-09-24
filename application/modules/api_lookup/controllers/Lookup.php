@@ -195,15 +195,16 @@ class Lookup extends REST_Controller
 	{
 		  $case = safeStr($this->input->get('case'));
 
+          $case_or = $this->input->get('case'); 
           $case_discount = $this->input->get('case_discount');
           $outlet = $this->input->get('outlet');
           $campaign = $this->input->get('campaign');
           
-          $shipment = safeInt($this->input->get('shipment'));
+          $shipment = safeStr($this->input->get('shipment'));
 
           $lastDate = date('Y-m-d H:i:s');
 
-          if ($case == "'so'"){
+          if ($case_or == "so"){
               
 	          $query0 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp_vcpa as 
 	                  select vpcpa.* 
@@ -223,7 +224,7 @@ class Lookup extends REST_Controller
 
 			     $this->m_model->execSQL($queryB2, [$cmbWarehouse]);
 
-          }else if ($case == "'po'"){
+          }else if ($case_or == "po"){
 
 	          $query0 = "CREATE TEMPORARY TABLE IF NOT EXISTS Temp_vcpa as 
 	                  select vpcpa.* 
@@ -259,7 +260,7 @@ class Lookup extends REST_Controller
           } 
 
           switch ($case_discount) {
-         	case "'diskon'":
+         	case "diskon":
 
                     $query = "SET @arr_product_id = (SELECT product_id
                                                        FROM campaign 
@@ -334,10 +335,10 @@ class Lookup extends REST_Controller
 		                                              $shipment = null or $shipment = '' then 
 				                                       (ifnull(tvcpa.up_sell_price,0) + p.sell_price)  
 		                                             WHEN 
-		                                               $shipment = 'take_away then
+		                                               $shipment = 'take_away' then
 		                                               (ifnull(tvcpa.up_sell_price,0) + p.sell_price) 
 		                                             WHEN 
-		                                               $shipment != 'take_away then   
+		                                               $shipment != 'take_away' then   
 				                                       (ifnull(tvcpa.up_sell_price_online,0) + p.sell_price_online)
 		                                             end
                                                END as price_normal,
@@ -443,22 +444,22 @@ class Lookup extends REST_Controller
 				   
 				  
                    $bindings = [
-								 $case, $outlet, $campaign,
+								 $case_or, $outlet, $campaign,
 								 $campaign, $outlet, $outlet, // po
 								 $campaign, $outlet, $outlet, // so
-								 $case, $case,
-								 $case, $outlet, $campaign
+								 $case_or, $case_or,
+								 $case_or, $outlet, $campaign
 								];
 
-                                 $this->m_model->execSQL($query, [$case, $outlet, $campaign]);
-                                 $this->m_model->execSQL($queryz, [$case, $outlet, $campaign]); 
+                                 $this->m_model->execSQL($query, [$case_or, $outlet, $campaign]);
+                                 $this->m_model->execSQL($queryz, [$case_or, $outlet, $campaign]); 
                    $recordset =  $this->m_model->execSQL($query2, $bindings)->result_array();
                    $rs = $this->buildTree($recordset, 'parent_id', 'id');
 
 				   // $final_sql = get_interpolated_query($this->db, $query2, $bindings);
          
             break;
-            case "'bundling'":
+            case "bundling":
 
                     $query2 = "SELECT c.id as id, 0 as parent_id,
 		                                '' as product_id, '' as product_name, '' as diskripsi, '' as price, '' as price_normal, '' as sell_price, '' as sell_price_online, '' as qty_max, '' as grand_total_min, '' as qty, '' as qty_conv_cup, '' as qty_conv_biang, '' as qty_conv_bubuk, '' as qty_conv_makanan,
@@ -507,7 +508,7 @@ class Lookup extends REST_Controller
 				                                  when $case = 'so' then 
                                                     CASE
 		                                             WHEN
-		                                              $shipment = null or $shipment' = '' then 
+		                                              $shipment = null or $shipment = '' then 
 				                                       (ifnull(tvcpa.up_sell_price,0) + p.sell_price)  
 		                                             WHEN 
 		                                               $shipment = 'take_away' then
@@ -644,18 +645,18 @@ class Lookup extends REST_Controller
                                   where zz.available > 0";
 				   
                    $bindings = [
-								 $case, $outlet, $campaign,
+								 $case_or, $outlet, $campaign,
 								 $campaign, $outlet, $outlet, // po
 								 $campaign, $outlet, $outlet, // so
-								 $case, $case,
-								 $case, $outlet, $campaign
+								 $case_or, $case_or,
+								 $case_or, $outlet, $campaign
 								];
 
                    $recordset =  $this->m_model->execSQL($query2, $bindings)->result_array();
                    $rs = $this->buildTree($recordset, 'parent_id', 'id');
 
             break;
-            case "'voucher'":
+            case "voucher":
 
                     $query = "SET @arr_product_id = (SELECT product_id
                                                        FROM campaign 
@@ -779,13 +780,13 @@ class Lookup extends REST_Controller
 				   // $rs = var_dump($query2);
 
                     $bindings = [
-								 $case, $outlet, $campaign,
+								 $case_or, $outlet, $campaign,
 								 $campaign, $outlet, $outlet, // po
 								 $campaign, $outlet, $outlet, // so
-								 $case, $outlet, $campaign
+								 $case_or, $outlet, $campaign
 								];
 
-                                 $this->m_model->execSQL($query, [$case, $outlet, $campaign]); 
+                                 $this->m_model->execSQL($query, [$case_or, $outlet, $campaign]); 
                    $recordset =  $this->m_model->execSQL($query2, $bindings)->result_array();
                    $rs = $this->buildTree($recordset, 'parent_id', 'id');
 
