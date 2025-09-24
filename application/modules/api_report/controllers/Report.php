@@ -105,7 +105,7 @@ class Report extends REST_Controller
                          cr.outlet_id = ? and
                          STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') <= ?";                
         
-        $rs =  $this->m_model->execSQL($query, [$role, $outlet, $firstDate, $lastdate])->result_array();
+        $rs =  $this->m_model->execSQL($query, [$role, $outlet, $firstDate, $lastDate])->result_array();
         
         //$rsLoc = $this->getLocation($rs[0]['arrival_latitude'], $rs[0]['arrival_longitude']);  
         
