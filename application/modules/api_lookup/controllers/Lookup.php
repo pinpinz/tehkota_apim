@@ -780,7 +780,6 @@ class Lookup extends REST_Controller
 								 $case, $outlet, $campaign,
 								 $campaign, $outlet, $outlet, // po
 								 $campaign, $outlet, $outlet, // so
-								 $case, $case,
 								 $case, $outlet, $campaign
 								];
 
@@ -1204,8 +1203,12 @@ class Lookup extends REST_Controller
             $cash_register_id = $this->input->get('cash_register_id');
             $outlet = $this->input->get('outlet');
             $firstDateSO = $this->input->get('start_date');
+            
             $firstDate = $this->input->get('start_date').' 00:00:00';
             $lastDate = $this->input->get('end_date').' 23:59:59';
+            
+            $endDate = trim($this->input->get('end_date') ?? '');
+
             $payment_method = $this->input->get('payment_method');
             $payment_status = $this->input->get('payment_status');  
 
@@ -1213,145 +1216,204 @@ class Lookup extends REST_Controller
 			  case "po":
 			    
 			    $query = "SELECT * 
-							FROM (
-							    /* ======================== SUBQUERY 1 ======================== */
-							    SELECT * 
-							    FROM (
-							        SELECT DATE_FORMAT(opo.purchase_date, '%d') as id, 
-							               0 as parent_id, '' as id_po, '' as pending_act, '' as aopolf,
-							               '' as name_mitra, '' as outlet_address, '' as outlet_village, 
-							               '' as outlet_district, '' as outlet_regency, '' as outlet_province,
-							               '' as gmap_url, DATE_FORMAT(opo.purchase_date, '%Y-%m-%d %H:%i:%s') as purchase_date, 
-							               '' as purchase_invoice, '' as tax_percent, '' as tax_amount, 
-							               '' as discount_amount, '' as payment_amount_plus_tax, 
-							               '' as payment_method, '' as warehouse_id, '' as dept, 
-							               '' as courier, '' as type_courier, '' as delivery_number, 
-							               '' as delivery_status,
-							               '' as payment_status, '' as campaign_name_voucher,  
-							               '' as prof_of_payment, '' as total_cash_cod, '' as total_cash, 
-							               '' as flag_web_1, '' as flag_web_2, '' as flag_web_3,  
-							               '' as show_button, '' as show_button_transfer, '' as show_button_edit
-							        FROM outlet_purchase_order opo
-							        JOIN outlet_purchase_order_log opol ON opol.id=opo.id
-							        LEFT JOIN outlet_purchase_order_attachment opoa ON opo.id=opoa.id_po
-							        JOIN outlet o ON opo.outlet_id = o.id
-							        JOIN mitra m ON o.id_mitra = m.id
-							        JOIN reg_villages rv ON o.id_village=rv.id
-							        JOIN reg_districts rd ON o.id_district=rd.id
-							        JOIN reg_regencies rr ON rd.regency_id=rr.id 
-							        JOIN reg_provinces rp ON rr.province_id=rp.id
-							        LEFT JOIN user u ON opo.id_user=u.id
-							        JOIN payment_method pm ON opo.payment_method_id = pm.id
-							        LEFT JOIN actor aopolf ON opol.payment_verificator_id=aopolf.id
-							        LEFT JOIN campaign cc ON cc.id = opo.campaign_id
-							        LEFT JOIN user_internal ui ON opol.shipper_id=ui.id
-							        WHERE opo.doctype = 'PO' 
-							          AND opo.outlet_id = ?
-							          AND (
-							                CASE 
-							                    WHEN IFNULL(u.id,0) != 0 THEN
-							                        opo.id_user IN (
-							                            SELECT id FROM user WHERE parent_user_id = ? 
-							                            UNION 
-							                            SELECT parent_user_id FROM user WHERE id = ? 
-							                            UNION 
-							                            SELECT ? 
-							                        )
-							                    ELSE opo.id_user = opo.id_user
-							                END
-							              )
-							          AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') >= ? 
-							          AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') <= ?
-							          AND (
-							                CASE
-							                    WHEN ? = 'cod' THEN pm.payment_method = 'COD'
-							                    WHEN ? = 'cod_term' THEN pm.payment_method = 'COD_TERM'
-							                    WHEN ? = 'transfer' THEN pm.payment_method = 'TRANSFER'
-							                    ELSE pm.payment_method = pm.payment_method
-							                END
-							              )
-							          AND (
-							                CASE
-							                    WHEN ? = 'pending' THEN IFNULL(aopolf.step,0) = 0
-							                    WHEN ? = 'lunas'   THEN IFNULL(aopolf.step,0) = 1
-							                    WHEN ? = 'reject'  THEN IFNULL(aopolf.step,0) = 2
-							                    WHEN ? = 'return'  THEN IFNULL(opol.pending_act,0) = 6
-							                    ELSE opol.payment_verificator_id = opol.payment_verificator_id
-							                END
-							              )
-							    ) AS y
-							    GROUP BY y.id
+			               FROM (
+				               
+				                SELECT * 
+				                 FROM (
+					              SELECT DATE_FORMAT(opo.purchase_date, '%d') as id, 0 as parent_id, '' as id_po, '' as pending_act, '' as aopolf,
+					              '' as name_mitra, '' as outlet_address,  '' as outlet_village, '' as outlet_district, '' as outlet_regency, '' as outlet_province,
+            					  '' as gmap_url, DATE_FORMAT(opo.purchase_date, '%Y-%m-%d %H:%i:%s') as purchase_date, '' as purchase_invoice, '' as tax_percent, '' as tax_amount, '' as discount_amount, '' as payment_amount_plus_tax, '' as payment_method, '' as warehouse_id, '' as dept, '' as courier, '' as type_courier, '' as delivery_number, '' as delivery_status,
+					              '' as payment_status,  '' as campaign_name_voucher,  '' as prof_of_payment, '' as total_cash_cod, '' as total_cash, 
+					                 '' as flag_web_1, '' as flag_web_2, '' as flag_web_3,  '' as show_button, '' as show_button_transfer, '' show_button_edit       		
 
-							    UNION ALL
+				                      FROM outlet_purchase_order opo
+				 	                   JOIN outlet_purchase_order_log opol on opol.id=opo.id
+				 	                   LEFT JOIN outlet_purchase_order_attachment opoa on opo.id=opoa.id_po
+									   JOIN outlet o ON opo.outlet_id = o.id
+									   join mitra m on o.id_mitra = m.id
+							           join reg_villages rv on o.id_village=rv.id
+							           join reg_districts rd on o.id_district=rd.id
+							           join reg_regencies rr on rd.regency_id=rr.id 
+							           join reg_provinces rp on rr.province_id=rp.id
+									   left JOIN user u ON opo.id_user=u.id
+									   JOIN payment_method pm ON opo.payment_method_id = pm.id
+				 	                   left join actor aopolf on opol.payment_verificator_id=aopolf.id
+			                           left join campaign cc on cc.id = opo.campaign_id
+			                           left join user_internal ui on opol.shipper_id=ui.id
+		                                where
+	                                       opo.doctype = 'PO' and opo.outlet_id = ?
+	                                       /*
+	                                       CASE
+				                             WHEN '$outlet' != '' THEN opo.outlet_id = '$outlet' ELSE opo.outlet_id=opo.outlet_id 
+				                           END
+				                           */ 
+				                          AND
+				                          CASE
+				                             WHEN ifnull(u.id,0) != 0 THEN
+		                                       opo.id_user in (SELECT id AS id FROM user where parent_user_id= ? 
+		                                                        UNION 
+		                                                        SELECT parent_user_id AS id FROM user where id= ?
+		                                                        UNION 
+		                                                        SELECT ? AS id) 
+                                              ELSE 
+                                               opo.id_user = opo.id_user
+                                          END      
+	                                       AND
+		                                  STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') <= ? AND
+		                                   CASE
+			                                 WHEN ? = 'cod' THEN pm.payment_method = 'COD'
+			                                 WHEN ? = 'cod_term' THEN pm.payment_method = 'COD_TERM'
+			                                 WHEN ? = 'transfer' THEN pm.payment_method = 'TRANSFER'
+			                                 ELSE pm.payment_method = pm.payment_method
+			                               END
+		                                    AND
+			                               CASE
+			                                 WHEN ? = 'pending' THEN ifnull(aopolf.step,0) = 0
+			                                 WHEN ? = 'lunas' THEN ifnull(aopolf.step,0) = 1
+			                                 WHEN ? = 'reject' THEN ifnull(aopolf.step,0) = 2
+			                                 WHEN ? = 'return' THEN ifnull(opol.pending_act,0) = 6
+			                                 ELSE opol.payment_verificator_id = opol.payment_verificator_id
+			                               END
+			                    ) as y           
+			                    group by y.id
 
-							    /* ======================== SUBQUERY 2 ======================== */
-							    SELECT * 
-							    FROM (
-							        SELECT '' as id, DATE_FORMAT(opo.purchase_date, '%d') as parent_id, 
-							               opo.id as id_po, opol.pending_act, aopolf.fullname as aopolf,
-							               m.name as name_mitra, o.outlet_address, rv.name as outlet_village, 
-							               rd.name as outlet_district, rr.name as outlet_regency, 
-							               rp.name as outlet_province, o.gmap_url, 
-							               DATE_FORMAT(opo.purchase_date, '%Y-%m-%d %H:%i:%s') as purchase_date,
-							               opo.purchase_invoice, opo.tax_percent, opo.tax_amount, 
-							               opo.discount_amount, opo.payment_amount_plus_tax, 
-							               pm.payment_method, opo.warehouse_id, opo.dept, opo.courier, 
-							               opo.type_courier, opo.delivery_number, opo.delivery_status,
-							               opo.payment_status, cc.campaign_name as campaign_name_voucher,  
-							               opo.prof_of_payment, opo.total_cash_cod, opo.total_cash, 
-							               opo.flag_web_1, opo.flag_web_2, opo.flag_web_3,  
-							               opo.show_button, opo.show_button_transfer, opo.show_button_edit
-							        FROM outlet_purchase_order opo
-							        JOIN outlet_purchase_order_log opol ON opol.id=opo.id
-							        LEFT JOIN outlet_purchase_order_attachment opoa ON opo.id=opoa.id_po
-							        JOIN outlet o ON opo.outlet_id = o.id
-							        JOIN mitra m ON o.id_mitra = m.id
-							        JOIN reg_villages rv ON o.id_village=rv.id
-							        JOIN reg_districts rd ON o.id_district=rd.id
-							        JOIN reg_regencies rr ON rd.regency_id=rr.id 
-							        JOIN reg_provinces rp ON rr.province_id=rp.id
-							        LEFT JOIN user u ON opo.id_user=u.id
-							        JOIN payment_method pm ON opo.payment_method_id = pm.id
-							        LEFT JOIN actor aopolf ON opol.payment_verificator_id=aopolf.id
-							        LEFT JOIN campaign cc ON cc.id = opo.campaign_id
-							        LEFT JOIN user_internal ui ON opol.shipper_id=ui.id
-							        WHERE opo.doctype = 'PO' 
-							          AND opo.outlet_id = ?
-							          AND (
-							                CASE 
-							                    WHEN IFNULL(u.id,0) != 0 THEN
-							                        opo.id_user IN (
-							                            SELECT id FROM user WHERE parent_user_id = ? 
-							                            UNION 
-							                            SELECT parent_user_id FROM user WHERE id = ? 
-							                            UNION 
-							                            SELECT ? 
-							                        )
-							                    ELSE opo.id_user = opo.id_user
-							                END
-							              )
-							          AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') >= ? 
-							          AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') <= ?
-							          AND (
-							                CASE
-							                    WHEN ? = 'cod' THEN pm.payment_method = 'COD'
-							                    WHEN ? = 'cod_term' THEN pm.payment_method = 'COD_TERM'
-							                    WHEN ? = 'transfer' THEN pm.payment_method = 'TRANSFER'
-							                    ELSE pm.payment_method = pm.payment_method
-							                END
-							              )
-							          AND (
-							                CASE
-							                    WHEN ? = 'pending' THEN IFNULL(aopolf.step,0) = 0
-							                    WHEN ? = 'lunas'   THEN IFNULL(aopolf.step,0) = 1
-							                    WHEN ? = 'reject'  THEN IFNULL(aopolf.step,0) = 2
-							                    WHEN ? = 'return'  THEN IFNULL(opol.pending_act,0) = 6
-							                    ELSE opol.payment_verificator_id = opol.payment_verificator_id
-							                END
-							              )
-							    ) AS x
-							) AS z
-							ORDER BY z.purchase_date DESC
+	                    UNION ALL           
+
+		                      SELECT '' as id, DATE_FORMAT(opo.purchase_date, '%d') as parent_id, opo.id as id_po, ifnull(opol.pending_act,0) as pending_act, 
+		                      ifnull(aopolf.step,0) as aopolf,
+				              concat(u.first_name,'',u.lastname) as name_mitra, o.outlet_address,  rv.name as outlet_village, rd.name as outlet_district, 
+				              rr.name as outlet_regency, rp.name as outlet_province, o.gmap_url, DATE_FORMAT(opo.purchase_date, '%Y-%m-%d %H:%i:%s') as purchase_date, opo.purchase_invoice, opo.tax_percent, opo.tax_amount, opo.discount_amount, opo.payment_amount_plus_tax, pm.payment_method, opo.warehouse_id, 
+				              ifnull(ui.dept,0) as dept, ui.user as courier, d.dept_name as type_courier, opo.delivery_number,
+				              case  
+	                           
+	                           when ifnull(opol.pending_act,0) = 0 and ifnull(aopolf.step,0) = 0 and pm.payment_method = 'TRANSFER' and opoa.prof_of_payment is null then 'SEGERA LAKUKAN UPLOAD BUKTI TRANSFER'
+	                           when ifnull(opol.pending_act,0) = 0 and ifnull(aopolf.step,0) = 0 and pm.payment_method = 'TRANSFER' and opoa.prof_of_payment is not null  then CONCAT('DALAM PROSES FINANCE (sudah upload bukti transfer | CATATAN : ', opol.payment_note ,' )'  )
+	                           when ifnull(opol.pending_act,0) = 0 and ifnull(aopolf.step,0) = 1 then 'DISETUJUI FINANCE, DALAM PROSES LOGISTIK'
+                               when ifnull(opol.pending_act,0) = 0 and ifnull(aopolf.step,0) = 2 then concat('DITOLAK FINANCE (', opol.payment_verificator_note, ')')
+                               
+                               when ifnull(opol.pending_act,0) = 0 and ifnull(aopolf.step,0) = 0 and (pm.payment_method = 'COD' or pm.payment_method = 'COD_TERM') then 'DALAM PROSES LOGISTIK'
+	                           when ifnull(opol.pending_act,0) = 1 then 'DALAM PROSES LOGISTIK'
+	                           when ifnull(opol.pending_act,0) = 2 and ifnull(d.dept_name,0) = 'Driver' then concat('SIAP DIKIRIM OLEH ', ui.user)
+							   when ifnull(opol.pending_act,0) = 2 and ifnull(d.dept_name,0) = 'Driver External' then concat('DIKIRIM OLEH ', ui.user)
+							   when ifnull(opol.pending_act,0) = 2 and ifnull(d.dept_name,0) = 'Driver Ambil Ditempat' then concat('SIAP DIAMBIL ', ui.user)
+	                           when ifnull(opol.pending_act,0) = 3 then concat('PROSES PENGIRIMAN OLEH ', ui.user)
+                               when ifnull(opol.pending_act,0) = 4 then concat(ui.user, ' SELESAI MENGANTAR')
+	                           when ifnull(opol.pending_act,0) = 5 and ifnull(aopolf.step,0) = 1 then 'SELESAI'
+	                           when ifnull(opol.pending_act,0) = 5 and ifnull(aopolf.step,0) = 0 and opoa.prof_of_payment is null then CONCAT('SELESAI (silahkan upload bukti transfer jika pembayaran dilakukan secara transfer)')
+	                               when ifnull(opol.pending_act,0) = 5 and ifnull(aopolf.step,0) = 0 and opoa.prof_of_payment is not null then CONCAT('SELESAI (sudah upload bukti transfer | CATATAN : ', opol.payment_note ,' )'  )
+	                           when ifnull(opol.pending_act,0) = 6 then concat('RETUR | CATATAN : ', opopr.purchase_note)
+	                          end as delivery_status,
+				              case 
+	                           when ifnull(aopolf.step,0) = 0 and ifnull(opol.pending_act,0) != 6 then 'MENUNGGU'
+	                           when ifnull(aopolf.step,0) = 0 and ifnull(opol.pending_act,0) = 6 then 'RETUR'
+	                           when ifnull(aopolf.step,0) = 1 then 'LUNAS'
+	                           when ifnull(aopolf.step,0) = 2 then 'DITOLAK'
+	                          end as payment_status, cc.campaign_name as campaign_name_voucher, 
+	                           concat('".root_image()."', opoa.prof_of_payment) as prof_of_payment, ifnull(opoa.total_cash,0) as total_cash_cod, ifnull(opoa.total_cash,0) as total_cash, 
+	                                case
+										when (pm.payment_method = 'TRANSFER' or pm.payment_method = 'COD' or pm.payment_method = 'COD_TERM') and ifnull(aopolf.step,0) = 0 then
+										   'pembelian'         
+									end as flag_web_1,
+
+									case
+										when (pm.payment_method = 'TRANSFER' or pm.payment_method = 'COD' or pm.payment_method = 'COD_TERM') and ifnull(aopolf.step,0) = 0 then
+										   'pembayaran'         
+									end as flag_web_2,
+
+	                                case
+					                    when ui.dept = 18 and opol.pending_act = 2 and ifnull(aopolf.step,0) != 2 then
+											  'pelacakan'
+										when ui.dept = 15 /*and pm.payment_method = 'TRANSFER'*/ and opol.pending_act = 2 and  ifnull(aopolf.step,0) != 2 then 
+										      'pelacakan'	  
+										when ui.dept = 7 and pm.payment_method = 'TRANSFER' and opol.pending_act = 4 and  ifnull(aopolf.step,0) != 2 then
+										      'pelacakan'
+										when ui.dept = 7 and (pm.payment_method = 'COD' or pm.payment_method = 'COD_TERM') and ifnull(opoa.total_cash,0) > 0 and (opol.pending_act = 3 or opol.pending_act = 4) and  ifnull(aopolf.step,0) != 2 then
+										      'pelacakan'
+										else    
+										   	  'pelacakan'
+									end as flag_web_3,
+
+	                                case
+					                    when ui.dept = 18 and opol.pending_act = 2 and ifnull(aopolf.step,0) != 2 then
+											  'true'
+										when ui.dept = 15 /*and pm.payment_method = 'TRANSFER'*/ and opol.pending_act = 2 and  ifnull(aopolf.step,0) != 2 then 
+										      'true'	  
+										when ui.dept = 7 and pm.payment_method = 'TRANSFER' and opol.po_shipped_date is not null and opol.pending_act = 4 and  ifnull(aopolf.step,0) != 2 then
+										      'true'
+										when ui.dept = 7 and (pm.payment_method = 'COD' or pm.payment_method = 'COD_TERM') and opol.po_shipped_date is not null and (opol.pending_act = 3 or opol.pending_act = 4) and  ifnull(aopolf.step,0) != 2 then
+										   'true'
+										else
+										   'false'
+									 end as show_button, /*button terima barang*/
+									 case 
+			                            when pm.payment_method = 'TRANSFER' and /*opoa.prof_of_payment is null and*/ ifnull(aopolf.step,0) = 0 and ifnull(ta.type,0) = 0 then
+			                                  'true' 
+			                            when ((pm.payment_method = 'COD' /*and ifnull(opoa.total_cash,0) = 0*/) or (pm.payment_method = 'COD_TERM')) and /*opoa.prof_of_payment is null and*/ ifnull(aopolf.step,0) = 0 and ifnull(ta.type,0) = 0 and ifnull(opol.pending_act,0) = 5 then
+			                                  'true'
+	                                    else
+	                                          'false' 
+	                                 end as show_button_transfer,
+	                                 case 
+			                            when ifnull(opol.pending_act,0) = 0 and opoa.prof_of_payment is null then
+			                                  'true'
+	                                    else
+	                                          'false' 
+	                                 end as show_button_edit  
+
+			                      FROM outlet_purchase_order opo
+			 	                   JOIN outlet_purchase_order_log opol on opol.id=opo.id
+								   LEFT JOIN outlet_purchase_order_attachment opoa on opo.id=opoa.id_po
+								   JOIN outlet o ON opo.outlet_id = o.id
+								   join mitra m on o.id_mitra = m.id
+						           join reg_villages rv on o.id_village=rv.id
+						           join reg_districts rd on o.id_district=rd.id
+						           join reg_regencies rr on rd.regency_id=rr.id 
+						           join reg_provinces rp on rr.province_id=rp.id
+								   left JOIN user u ON opo.id_user=u.id
+								   JOIN payment_method pm ON opo.payment_method_id = pm.id
+			 	                   left join user_internal ui on opol.shipper_id=ui.id
+			 	                   left join department d on ui.dept=d.id
+			 	                   left join actor aopolf on opol.payment_verificator_id=aopolf.id
+			 	                   left join campaign cc on cc.id = opo.campaign_id
+			 	                   left join taccountinout ta on opo.id=ta.type and ta.is_active=1
+			 	                   left join outlet_purchase_order opopr on opo.id=opopr.reff_id
+	                                where
+	                                    opo.doctype = 'PO' and opo.outlet_id = ?
+	                                       /*
+	                                       CASE
+				                             WHEN '$outlet' != '' THEN opo.outlet_id = '$outlet' ELSE opo.outlet_id=opo.outlet_id 
+				                           END
+				                           */ 
+				                         AND 
+
+				                         CASE
+				                             WHEN ifnull(u.id,0) != 0 THEN
+		                                       opo.id_user in (SELECT id AS id FROM user where parent_user_id= ? 
+		                                                        UNION 
+		                                                        SELECT parent_user_id AS id FROM user where id= ? 
+		                                                        UNION 
+		                                                        SELECT ? AS id) 
+                                              ELSE 
+                                               opo.id_user = opo.id_user
+                                          END      
+	                                     AND
+	                                     STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(opo.purchase_date, '%Y-%m-%d %H:%i:%s') <= ? AND
+	                                   CASE
+		                                 WHEN ? = 'cod' THEN pm.payment_method = 'COD'
+		                                 WHEN ? = 'cod_term' THEN pm.payment_method = 'COD_TERM'
+		                                 WHEN ? = 'transfer' THEN pm.payment_method = 'TRANSFER'
+		                                 ELSE pm.payment_method = pm.payment_method
+		                               END
+	                                    AND
+		                               CASE
+		                                 WHEN ? = 'pending' THEN ifnull(aopolf.step,0) = 0
+		                                 WHEN ? = 'lunas' THEN ifnull(aopolf.step,0) = 1
+		                                 WHEN ? = 'reject' THEN ifnull(aopolf.step,0) = 2
+		                                 WHEN ? = 'return' THEN ifnull(opol.pending_act,0) = 6
+		                                 ELSE opol.payment_verificator_id = opol.payment_verificator_id
+		                               END
+		                ) as z 
+		                ORDER by z.purchase_date DESC
 							";
 		            
 		            $bindings = [
@@ -1417,11 +1479,13 @@ class Lookup extends REST_Controller
 					    $outlet, $outlet,                           // filter outlet
 					    $cash_register_id, $cash_register_id,       // filter cash register
 					    $payment_method, $payment_method, $payment_method, // filter payment
-					    $end_date, $firstDateSO." 00:00:00", $firstDateSO." 23:59:59", // tanggal mode 1
-					    $end_date, $firstDate, $lastDate            // tanggal mode 2
+					    $endDate, $firstDateSO." 00:00:00", $firstDateSO." 23:59:59", // tanggal mode 1
+					    $endDate, $firstDate, $lastDate            // tanggal mode 2
 					];
 
 			        $rs =  $this->m_model->execSQL($query, $bindings)->result_array();
+
+			        // $final_sql = get_interpolated_query($this->db, $query, $bindings);
  	            
  	            break;
 			   case "pm":
@@ -1493,7 +1557,7 @@ class Lookup extends REST_Controller
 				];
 			}
 	  	   
-	  	   //echo json_encode($recordset);
+	  	   // var_dump($final_sql);
 	  	  $this->response($result, REST_Controller::HTTP_OK);	     
     }
 
