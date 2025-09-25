@@ -54,7 +54,7 @@ class Stock_cek_outlet extends REST_Controller
                    (IFNULL(vpcpa.up_price,0) + p.price) AS price,
 
                    CASE
-                       WHEN '$shipment' = '' OR '$shipment' IS NULL OR '$shipment' = 'take_away' 
+                       WHEN ? = '' OR ? IS NULL OR ? = 'take_away' 
                            THEN IFNULL(vpcpa.up_sell_price,0) + p.sell_price
                        ELSE IFNULL(vpcpa.up_sell_price_online,0) + p.sell_price_online
                    END AS sell_price,  
@@ -68,7 +68,7 @@ class Stock_cek_outlet extends REST_Controller
                        WHEN p.product_type IN ('biang teh','etc') THEN 1000000
                        ELSE IFNULL(t.Balance,0)
                    END AS Balance,
-                   pc.product_category_name, pc.non_stock, 
+                   pc.product_category_name, pc.non_stock, p.is_sall_only_promo_outlet,
                    concat('".root_image()."', pm.image_media) as image_media, 
                    concat('".root_image()."', pm.image_media_outlet) as image_media_outlet, 
                    pm.image_media_file_type 
@@ -84,23 +84,47 @@ class Stock_cek_outlet extends REST_Controller
 
                      WHERE p.published = 1
                       AND p.is_sall_to_outlet = 1
-                      AND (? = '' OR p.is_sall_only_promo_outlet = ?)
-                      AND (? = '' OR p.name LIKE CONCAT('%', ?, '%'))
-                      AND (? = '' OR p.id = ?)
-                      AND (? = '' OR pc.id = ?)
                       AND pc.non_stock = ?
-                  ORDER BY 
-      				     CASE 
-      				        WHEN p.name LIKE 'jasmine%' THEN 0 
-      				        ELSE 1 
-      				     END,
-      				     p.name ASC";                      
-      
-          $result = $this->m_model->execSQL($query, [$cmbWarehouse, $outlet, $is_sall_only_promo, $is_sall_only_promo, $search, $search, $cmbitemID, $cmbitemID, 
-                                                     $cmbitemcategoryID, $cmbitemcategoryID, $non_stock])->result_array();
+                      AND 
+                          CASE
+                              WHEN ? != 0 or ? != null  THEN (ifnull(p.is_sall_only_promo_outlet,0) = 0 or p.is_sall_only_promo_outlet = ?)
+                              ELSE 
+                              ifnull(p.is_sall_only_promo_outlet,0) = 0 
+                          END
 
-          // $final_sql = get_interpolated_query($this->db, $query,[$cmbWarehouse, $outlet, $is_sall_only_promo, $is_sall_only_promo, $search, $search, $cmbitemID, $cmbitemID, 
-          //                                            $cmbitemcategoryID, $cmbitemcategoryID, $non_stock]);
+                            AND
+                          CASE
+                                  WHEN ? != '' or ? != null  THEN p.name like CONCAT('%', ?, '%') 
+                                  ELSE p.name=p.name 
+                          END
+                            AND
+                          CASE
+                                  WHEN ? != '' THEN p.id = ? 
+                                  ELSE p.id=p.id 
+                          END
+                            AND
+                          CASE
+                              WHEN ? != '' THEN pc.id = ? ELSE pc.id=pc.id 
+                          END
+                      ORDER BY 
+          				     CASE 
+          				        WHEN p.name LIKE 'jasmine%' THEN 0 
+          				        ELSE 1 
+          				     END,
+          				     p.name ASC";                      
+          
+          $bindings = [$shipment, $shipment, $shipment,
+                       $cmbWarehouse, $outlet,
+                       $non_stock, 
+                       $is_sall_only_promo, $is_sall_only_promo, $is_sall_only_promo, 
+                       $search, $search, $search,
+                       $cmbitemID, $cmbitemID, 
+                       $cmbitemcategoryID, $cmbitemcategoryID
+                      ];
+
+          $result = $this->m_model->execSQL($query, $bindings)->result_array();
+
+          // $final_sql = get_interpolated_query($this->db, $query, $bindings);
                 
     }
   
@@ -134,12 +158,12 @@ class Stock_cek_outlet extends REST_Controller
   function stockCek_SO_post(){ // ini dipakai Hit API didalam API Add Transaksi
       $flag = 0;
       $method = 'SO'; //sebelumnya ALL
-      $is_sall_only_promo = ''; //di bypass
+      $is_sall_only_promo = 1; //di bypass
       $search = '';
       $shipment = '';
       $product  = '';
       $product_category_id = '';
-      $non_stock = '';
+      $non_stock = 0;
       $date   = date('Y-m-d H:i:s');
       $field_data = json_decode(file_get_contents('php://input'), true);
       $payment_amount = $field_data['payment_amount'];
@@ -270,12 +294,12 @@ class Stock_cek_outlet extends REST_Controller
 function stockCek_Current_post(){
       $flag = 0;
       $method = 'SO'; //sebelumnya ALL
-      $is_sall_only_promo = ''; //di bypass
+      $is_sall_only_promo = 1; //di bypass
       $search = '';
       $shipment = '';
       $product  = '';
       $product_category_id = '';
-      $non_stock = '';
+      $non_stock = 0;
       $date   = date('Y-m-d H:i:s');
       $field_data = json_decode(file_get_contents('php://input'), true);
        
@@ -328,8 +352,8 @@ function stockCek_Current_post(){
 
   function stockCekAllItem_get(){ // ini untuk hit internal mengambil cup / bowl di transaksi
       $method = 'SO';
-      $is_sall_only_promo = 0;
-      $non_stock = '';
+      $is_sall_only_promo = 1;
+      $non_stock = 0;
       $date   = date('Y-m-d H:i:s');
       $rs= $this->fquerynya($method,$is_sall_only_promo,$date,$_GET['outlet'],$_GET['product'],$_GET['product_category_id'],$_GET['search'],$_GET['shipment'],$non_stock);
 

@@ -61,7 +61,7 @@ class Stock_cek_warehouse extends REST_Controller
                     ELSE
                       ifnull(t.Balance,0)
                    END as Balance, 
-                   pc.product_category_name, pc.non_stock, concat('".root_image()."', pm.image_media) as image_media, pm.image_media_file_type
+                   pc.product_category_name, pc.non_stock, p.is_additional, p.is_sall_only_promo_ro, concat('".root_image()."', pm.image_media) as image_media, pm.image_media_file_type
                     FROM product p 
                     LEFT JOIN product_category pc on p.product_category = pc.id
                     LEFT JOIN product_media pm on pm.product_id = p.id 
@@ -72,19 +72,44 @@ class Stock_cek_warehouse extends REST_Controller
                     left join reg_districts rd on o.id_district=rd.id
                     left join v_product_category_price_area vpcpa on rd.regency_id=vpcpa.id_reg_regencies and (vpcpa.product_category = p.product_category or vpcpa.product_id = p.id)
 
-                    WHERE p.published = 1
-                      AND (? = '' OR ? IS NULL OR IFNULL(p.is_additional,0) = 0 OR p.is_additional = ?)
-                      AND (? = '' OR ? IS NULL OR IFNULL(p.is_sall_only_promo_ro,0) = 0 OR p.is_sall_only_promo_ro = ?)
-                      AND (? = '' OR ? IS NULL OR p.name LIKE CONCAT('%', ?, '%'))
-                      AND (? = '' OR p.id = ?)
-                      AND (? = '' OR pc.id = ?)";                      
+                    WHERE p.published = 1 and
+                      CASE
+                              WHEN ? != 0 or ? != null  THEN (ifnull(p.is_additional,0) = 0 or p.is_additional = ?) 
+                              ELSE 
+                              ifnull(p.is_additional,0) = 0
+                      END
+                        AND
+                      CASE
+                              WHEN ? != 0 or ? != null  THEN (ifnull(p.is_sall_only_promo_ro,0) = 0 or p.is_sall_only_promo_ro = ?)
+                              ELSE 
+                              ifnull(p.is_sall_only_promo_ro,0) = 0 
+                      END
+                        AND
+                      CASE
+                              WHEN ? != '' or ? != null  THEN p.name like CONCAT('%', ?, '%') ELSE p.name=p.name 
+                      END
+                        AND
+                      CASE
+                              WHEN ? != '' THEN p.id = ? ELSE p.id=p.id 
+                      END
+                        AND
+                      CASE
+                          WHEN ? != '' THEN pc.id = ? ELSE pc.id=pc.id 
+                      END";
+
+                                 
     
-      
-          $result = $this->m_model->execSQL($query, [$cmbWarehouse, $outlet, $is_additional, $is_additional, $is_additional,
-                                                    $is_sall_only_promo, $is_sall_only_promo, $is_sall_only_promo,
-                                                    $search, $search, $search,
-                                                    $cmbitemID, $cmbitemID,
-                                                    $cmbitemcategoryID, $cmbitemcategoryID])->result_array();          
+          $bindings =  [ $cmbWarehouse, $outlet,
+                        $is_additional, $is_additional, $is_additional,
+                        $is_sall_only_promo, $is_sall_only_promo, $is_sall_only_promo,
+                        $search, $search, $search,
+                        $cmbitemID, $cmbitemID,
+                        $cmbitemcategoryID, $cmbitemcategoryID
+                       ];
+
+          $result = $this->m_model->execSQL($query, $bindings)->result_array(); 
+
+          // $final_sql = get_interpolated_query($this->db, $query, $bindings);                                                    
 
     }
   
@@ -121,8 +146,8 @@ class Stock_cek_warehouse extends REST_Controller
   function stockCek_PO_post(){ // ini dipakai Hit API didalam API Add Transaksi
       $flag = 0;
       $method = 'ALL';
-      $is_sall_only_promo = ''; //di bypass
-      $is_additional = ''; //di bypass
+      $is_sall_only_promo = 1; //di bypass
+      $is_additional = 1; //di bypass
       $search = '';
       $product  = '';
       $product_category_id = '';
@@ -210,15 +235,15 @@ class Stock_cek_warehouse extends REST_Controller
         $product_category_id    = $list['product_category_id'];
 
         //==logic jika ketemu product_id yang sama maka qty di sum==//
-    	    foreach ($field_data['detail'] as $key => $value) {
-      			if ($value["product_id"] == $list["product_id"]) {
-      				$index = $key;
-      			}
-      		}
-    		
-    	    if (isset($index)) {
-    	    	$qty[$index]['qty'] += $list["qty"];
-    	    }
+          foreach ($field_data['detail'] as $key => $value) {
+            if ($value["product_id"] == $list["product_id"]) {
+              $index = $key;
+            }
+          }
+        
+          if (isset($index)) {
+            $qty[$index]['qty'] += $list["qty"];
+          }
         //=========================================================//        
 
           if (!empty($stok)) {
@@ -270,8 +295,8 @@ class Stock_cek_warehouse extends REST_Controller
 function stockCek_Current_post(){ //get_stok_warehouse_current_stok
       $flag = 0;
       $method = 'ALL';
-      $is_sall_only_promo = ''; //di bypass
-      $is_additional = ''; //di bypass
+      $is_sall_only_promo = 1; //di bypass
+      $is_additional = 1; //di bypass
       $search = '';
       $product  = '';
       $product_category_id = '';
@@ -343,6 +368,7 @@ function stockCek_Current_post(){ //get_stok_warehouse_current_stok
       $date   = date('Y-m-d H:i:s');
 
       $rs = $this->fquerynya($method,$is_sall_only_promo,$is_additional,$date,$_GET['warehouse'],$_GET['product'],$_GET['product_category_id'],$_GET['outlet_id'],$_GET['search']);
+
 
       if (!isset($_GET['outlet_id']) or $_GET['outlet_id']==''){
           $result = [
