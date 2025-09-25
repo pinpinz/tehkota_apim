@@ -212,64 +212,87 @@ class Report extends REST_Controller
         $outlet = $this->input->get('outlet');
         $user_cashier_id  = $this->input->get('user_cashier_id');
   
-        $query  = "select * 
-                      from (
-                              select 'total_order_pcs' as payment_name, sum(tti.quantity) as total
-                                from tenant_transaction_item tti
-                                join tenant_transaction_order tto on tto.id=tti.id
-                                join product p on tti.product_id=p.id
-                                join product_category pc on p.product_category=pc.id and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                              where 
-                                tto.is_refound = 0 and
-                                tto.cash_register_id in (select id from cash_reg where outlet_id=? and ifnull(close_by,0) = 0)
-                                  
-                            union all
-                                
-                              select pmm.payment_name, sum(tto.payment_amount_plus_tax) as total
-                                from tenant_transaction_order tto
-                                left join payment_method_mitra pmm on tto.payment_method=pmm.id
-                              where 
-                                tto.is_refound = 0 and
-                                tto.cash_register_id in (select id from cash_reg where outlet_id=? and ifnull(close_by,0) = 0)
-                              group by pmm.id  
-
-                            union all 
-
-                              select 'total_order' as payment_name, sum(tto.payment_amount_plus_tax) as total
-                                from tenant_transaction_order tto
-                              where 
-                                tto.is_refound = 0 and
-                                tto.cash_register_id in (select id from cash_reg where outlet_id=? and ifnull(close_by,0) = 0)
-                  ) as z";         
-
-        $data =  $this->m_model->execSQL($query, [$outlet, $outlet, $outlet])->result_array();
+        $sql1 = "SELECT 
+                      tti.quantity,
+                      pc.product_category_name
+                  FROM tenant_transaction_item tti
+                  JOIN tenant_transaction_order tto ON tto.id = tti.id
+                  JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                  JOIN product p ON tti.product_id = p.id
+                  JOIN product_category pc ON p.product_category = pc.id
+                  WHERE tto.is_refound = 0
+                    AND cr.outlet_id = ?
+                    AND IFNULL(cr.close_by,0) = 0
+              ";
         
-        $rs = new stdClass();
+        $data1 = $this->m_model->execSQL($sql1, [$outlet])->result_array();
 
-        // default value
-        $rs->total_order_pcs = 0;
-        $rs->details = [];
-        $rs->total_order = 0;
+        $sql2 = "SELECT 
+                        tto.id AS order_id,
+                        tto.payment_amount_plus_tax,
+                        pmm.payment_name
+                    FROM tenant_transaction_order tto
+                    JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                    LEFT JOIN payment_method_mitra pmm ON tto.payment_method = pmm.id
+                    WHERE tto.is_refound = 0
+                      AND cr.outlet_id = ?
+                      AND IFNULL(cr.close_by,0) = 0
+                ";
+        $data2 = $this->m_model->execSQL($sql2, [$outlet])->result_array();
 
-        $index = 1;
-        foreach ($data as $row) {
-            $key = $row['payment_name'];
-            $value = (float) $row['total'];
+        $sql3 = "SELECT 
+                      tto.id AS order_id,
+                      tto.payment_amount_plus_tax
+                  FROM tenant_transaction_order tto
+                  JOIN cash_reg cr ON tto.cash_register_id = cr.id
+                  WHERE tto.is_refound = 0
+                    AND cr.outlet_id = ?
+                    AND IFNULL(cr.close_by,0) = 0
+              ";
+        $data3 = $this->m_model->execSQL($sql3, [$outlet])->result_array();
 
-            if ($key === 'total_order_pcs') {
-                $rs->total_order_pcs = $value;
-            } elseif ($key === 'total_order') {
-                $rs->total_order = $value;
-            } else {
-                // payment method dinamis dengan index dan name
-                $rs->details[] = [
-                    "index" => $index,
-                    "name"  => $key,
-                    "total" => $value
-                ];
-                $index++;
+
+        $rs = (object)[
+            "total_order_pcs" => 0,
+            "total_order"     => 0,
+            "details"         => []
+        ];
+
+        // 1) Hitung total_order_pcs
+        foreach ($data1 as $row) {
+            $cat = $row['product_category_name'];
+            if ($cat !== null &&
+                stripos($cat, 'Cup') === false &&
+                stripos($cat, 'Bowl') === false) {
+                $rs->total_order_pcs += (int)$row['quantity'];
             }
         }
+
+        // 2) Hitung per payment method
+        $paymentTotals = [];
+        foreach ($data2 as $row) {
+            $name  = $row['payment_name'] ?? 'Unknown';
+            $value = (float)$row['payment_amount_plus_tax'];
+            if (!isset($paymentTotals[$name])) {
+                $paymentTotals[$name] = 0;
+            }
+            $paymentTotals[$name] += $value;
+        }
+
+        // 3) Hitung total_order
+        foreach ($data3 as $row) {
+            $rs->total_order += (float)$row['payment_amount_plus_tax'];
+        }
+
+        // 4) Susun details
+        $index = 1;
+        foreach ($paymentTotals as $name => $total) {
+            $rs->details[] = [
+                "index" => $index++,
+                "name"  => $name,
+                "total" => $total
+            ];
+        }      
       
       if (!empty($rs)){  
           $result = [
