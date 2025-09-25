@@ -165,7 +165,15 @@ class Report extends REST_Controller
         $firstDate = $this->input->get('firstdate').' 00:00:00';
         $lastDate = $this->input->get('lastdate').' 23:59:59';
        
-        $query  = "select tti.index, DAYNAME(tto.transaction_date) as day, tto.transaction_date, tto.invoice_num, p.id as product_id, p.name as product_name, 
+        $status = false;
+        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '') {
+           $status = true;
+        }else{
+           $status = false;
+        }
+
+        if ($status == true) { 
+            $query  = "select tti.index, DAYNAME(tto.transaction_date) as day, tto.transaction_date, tto.invoice_num, p.id as product_id, p.name as product_name, 
                    ifnull(concat(uc.first_name,' ',uc.lastname),'') as cashier_name, 
                     tto.refound_date as refund_date, ifnull(concat(u.first_name,' ',u.lastname),'') as user_name_refund, tto.refound_note as refund_note,
                     case
@@ -186,8 +194,8 @@ class Report extends REST_Controller
                           ? IS NULL OR ? = '' OR cr.open_by = ?
                       )";                
 
-        $rs =  $this->m_model->execSQL($query, [$outlet, $firstDate, $lastDate, $user_cashier_id, $user_cashier_id, $user_cashier_id])->result_array();
-        
+            $rs =  $this->m_model->execSQL($query, [$outlet, $firstDate, $lastDate, $user_cashier_id, $user_cashier_id, $user_cashier_id])->result_array();
+      }  
       
       if (!empty($rs)){  
           $result = [
@@ -199,7 +207,7 @@ class Report extends REST_Controller
       }else{
           $result = [
              'status' => false,
-             'message'  => 'data tidak ditemukan',
+             'message'  => 'data tidak ditemukan / jarak tanggal tidak lebih dari 31 hari',
              'data'      => [],
           ];
       }

@@ -92,7 +92,7 @@ class Lookup extends REST_Controller
 	      }else{
 		    $result = [
 				'status'	=> false,
-				'message'	=> 'data tidak ditemukan',
+				'message'	=> 'data tidak ditemukan / jarak tanggal tidak lebih dari 3 hari',
 				'data'      => [],
 			];
 		  }
