@@ -96,16 +96,27 @@ class Report extends REST_Controller
         // $rs0 = $this->m_model->execSQL($query0);
         //=============================otomatis clocout jika sudah melewati hari ini============================//
         
-        $query  = "SELECT a.*, u.first_name, u.lastname, o.id as outlet_id, o.outlet_address
-                         from attedance a
-                           join user u on a.user_id=u.id
-                           join cash_reg cr on a.cash_register_id=cr.id
-                           join outlet o on cr.outlet_id=o.id                              
-                   where u.role = ? and
-                         cr.outlet_id = ? and
-                         STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') <= ?";                
-        
-        $rs =  $this->m_model->execSQL($query, [$role, $outlet, $firstDate, $lastDate])->result_array();
+            $status = false;
+        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '') {
+           $status = true;
+        }else{
+           $status = false;
+        }
+
+        if ($status == true) {
+
+          $query  = "SELECT a.*, u.first_name, u.lastname, o.id as outlet_id, o.outlet_address
+                           from attedance a
+                             join user u on a.user_id=u.id
+                             join cash_reg cr on a.cash_register_id=cr.id
+                             join outlet o on cr.outlet_id=o.id                              
+                     where u.role = ? and
+                           cr.outlet_id = ? and
+                           STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') <= ?";                
+          
+          $rs =  $this->m_model->execSQL($query, [$role, $outlet, $firstDate, $lastDate])->result_array();
+
+        }  
         
         //$rsLoc = $this->getLocation($rs[0]['arrival_latitude'], $rs[0]['arrival_longitude']);  
         
@@ -147,7 +158,7 @@ class Report extends REST_Controller
       }else{
           $result = [
              'status' => false,
-             'message'  => 'data tidak ditemukan',
+             'message'  => 'data tidak ditemukan / jarak tanggal tidak lebih dari 31 hari',
              'data'      => [],
           ];
       }
@@ -218,47 +229,37 @@ class Report extends REST_Controller
     function omset_cash_reg_get()
     {
         $outlet = $this->input->get('outlet');
-        $user_cashier_id  = $this->input->get('user_cashier_id');
   
-        $sql1 = "SELECT 
-                      tti.quantity,
-                      pc.product_category_name
-                  FROM tenant_transaction_item tti
-                  JOIN tenant_transaction_order tto ON tto.id = tti.id
-                  JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                  JOIN product p ON tti.product_id = p.id
-                  JOIN product_category pc ON p.product_category = pc.id
-                  WHERE tto.is_refound = 0
-                    AND cr.outlet_id = ?
-                    AND IFNULL(cr.close_by,0) = 0
-              ";
-        
-        $data1 = $this->m_model->execSQL($sql1, [$outlet])->result_array();
+        $sql = "SELECT
+                    tto.cash_register_id,
+                    tto.id AS order_id,
+                    tto.payment_amount_plus_tax,
+                    tto.transaction_date,
+                    COALESCE(pmm.payment_name, 'Unknown') AS payment_name,
+                    tti.quantity,
+                    pc.product_category_name
+                FROM tenant_transaction_order tto
+                LEFT JOIN payment_method_mitra pmm 
+                       ON tto.payment_method = pmm.id
+                LEFT JOIN tenant_transaction_item tti 
+                       ON tti.id = tto.id
+                LEFT JOIN product p 
+                       ON tti.product_id = p.id
+                LEFT JOIN product_category pc 
+                       ON p.product_category = pc.id
+                WHERE tto.is_refound = 0
+                  AND tto.transaction_date >= CURDATE() - INTERVAL 5 DAY
+                  AND tto.transaction_date <  CURDATE() + INTERVAL 1 DAY";
 
-        $sql2 = "SELECT 
-                        tto.id AS order_id,
-                        tto.payment_amount_plus_tax,
-                        pmm.payment_name
-                    FROM tenant_transaction_order tto
-                    JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                    LEFT JOIN payment_method_mitra pmm ON tto.payment_method = pmm.id
-                    WHERE tto.is_refound = 0
-                      AND cr.outlet_id = ?
-                      AND IFNULL(cr.close_by,0) = 0
-                ";
-        $data2 = $this->m_model->execSQL($sql2, [$outlet])->result_array();
+        $data = $this->m_model->execSQL($sql)->result_array();
 
-        $sql3 = "SELECT 
-                      tto.id AS order_id,
-                      tto.payment_amount_plus_tax
-                  FROM tenant_transaction_order tto
-                  JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                  WHERE tto.is_refound = 0
-                    AND cr.outlet_id = ?
-                    AND IFNULL(cr.close_by,0) = 0
-              ";
-        $data3 = $this->m_model->execSQL($sql3, [$outlet])->result_array();
+        $sql2 = "SELECT id 
+                  FROM cash_reg 
+                  WHERE outlet_id= ?
+                    AND ifnull(close_by,0) = 0";
 
+        $rscr = $this->m_model->execSQL($sql2, [$outlet])->row();
+        $cash_register_id = $rscr->id;
 
         $rs = (object)[
             "total_order_pcs" => 0,
@@ -266,41 +267,39 @@ class Report extends REST_Controller
             "details"         => []
         ];
 
-        // 1) Hitung total_order_pcs
-        foreach ($data1 as $row) {
+        $paymentTotals = [];
+        $seenOrders = []; // untuk mencegah double count total_order
+
+        foreach ($data as $row) {
+            if ((int)$row['cash_register_id'] !== (int)$cash_register_id) {
+                continue;
+            }
+
+            // 1) Hitung total_order_pcs
             $cat = $row['product_category_name'];
             if ($cat !== null &&
                 stripos($cat, 'Cup') === false &&
                 stripos($cat, 'Bowl') === false) {
                 $rs->total_order_pcs += (int)$row['quantity'];
             }
-        }
 
-        // 2) Hitung per payment method
-        $paymentTotals = [];
-        foreach ($data2 as $row) {
-            $name  = $row['payment_name'] ?? 'Unknown';
-            $value = (float)$row['payment_amount_plus_tax'];
+            // 2) Hitung total_order (hanya sekali per order_id)
+            if (!isset($seenOrders[$row['order_id']])) {
+                $rs->total_order += (float)$row['payment_amount_plus_tax'];
+                $seenOrders[$row['order_id']] = true;
+            }
+
+            // 3) Hitung per payment method (juga sekali per order_id)
+            $name = $row['payment_name'] ?? 'Unknown';
             if (!isset($paymentTotals[$name])) {
                 $paymentTotals[$name] = 0;
             }
-            $paymentTotals[$name] += $value;
+            if (isset($seenOrders[$row['order_id']]) && $seenOrders[$row['order_id']] === true) {
+                $paymentTotals[$name] += (float)$row['payment_amount_plus_tax'];
+                // tandai sudah dihitung
+                $seenOrders[$row['order_id']] = 'counted';
+            }
         }
-
-        // 3) Hitung total_order
-        foreach ($data3 as $row) {
-            $rs->total_order += (float)$row['payment_amount_plus_tax'];
-        }
-
-        // 4) Susun details
-        $index = 1;
-        foreach ($paymentTotals as $name => $total) {
-            $rs->details[] = [
-                "index" => $index++,
-                "name"  => $name,
-                "total" => $total
-            ];
-        }      
       
       if (!empty($rs)){  
           $result = [
