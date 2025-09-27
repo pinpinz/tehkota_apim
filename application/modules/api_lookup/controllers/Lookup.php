@@ -1205,7 +1205,7 @@ class Lookup extends REST_Controller
             $user = $this->input->get('user');
             $cash_register_id = $this->input->get('cash_register_id');
             $outlet = $this->input->get('outlet');
-            $firstDateSO = $this->input->get('start_date');
+            $firstDateSO = trim($this->input->get('start_date') ?? '');
             
             $firstDate = $this->input->get('start_date').' 00:00:00';
             $lastDate = $this->input->get('end_date').' 23:59:59';
@@ -1499,9 +1499,18 @@ class Lookup extends REST_Controller
 						        FROM titemtransferoutlet it
 						         LEFT JOIN outlet b ON it.SrcWarehouseID = b.id 
 	  	                         LEFT JOIN outlet c ON it.DstWarehouseID = c.id 
-						       where b.id= ? and it.DocType='IO' and it.Void = 0"; 
+						       where b.id= ? and it.DocType='IO' and it.Void = 0
+						        -- filter tanggal
+							    AND (
+							        (? = '' and ? = '' 
+							            AND it.Date >= concat(curdate() + interval -31 day,' 00:00:00') 
+							            AND it.Date <= now() )
+							        OR (? != '' and ? != '' 
+							            AND it.Date  >= ? 
+							            AND it.Date <= ?)
+							    )"; 
 		
-			        $rs =  $this->m_model->execSQL($query, [$outlet])->result_array();
+			        $rs =  $this->m_model->execSQL($query, [$outlet, $firstDateSO, $endDate, $firstDateSO, $endDate, $firstDate, $lastDate])->result_array();
  	      
 			    break;
 			   case "ii":
@@ -1510,9 +1519,19 @@ class Lookup extends REST_Controller
 						        FROM titemtransferoutlet it
 						         LEFT JOIN outlet b ON it.SrcWarehouseID = b.id 
 	  	                         LEFT JOIN outlet c ON it.DstWarehouseID = c.id 
-						       where c.id= ? and it.DocType='II' and it.Void = 0"; 
+						       where c.id= ? and it.DocType='II' and it.Void = 0
+						       -- filter tanggal
+							    AND (
+							        (? = '' and ? = '' 
+							            AND it.Date >= concat(curdate() + interval -31 day,' 00:00:00') 
+							            AND it.Date <= now() )
+							        OR (? != '' and ? != '' 
+							            AND it.Date  >= ? 
+							            AND it.Date <= ?)
+							    )"; 
 		
-			        $rs =  $this->m_model->execSQL($query, [$outlet])->result_array();
+			        $rs =  $this->m_model->execSQL($query, [$outlet, $firstDateSO, $endDate, $firstDateSO, $endDate, $firstDate, $lastDate])->result_array();
+			        // $final_sql = get_interpolated_query($this->db, $query, [$outlet, $firstDateSO, $endDate, $firstDateSO, $endDate, $firstDate, $lastDate]);
  	      
 			    break;
 			   case "do":
@@ -1520,9 +1539,18 @@ class Lookup extends REST_Controller
 				               b.outlet_address as outlet_address, ia.Notes as notes 
 						        FROM titemadjustment ia
 						         LEFT JOIN outlet b ON ia.WarehouseID = b.id 
-						       where b.id= ? and ia.DocType='DO' and ia.Void = 0"; 
+						       where b.id= ? and ia.DocType='DO' and ia.Void = 0
+						       -- filter tanggal
+							    AND (
+							        (? = '' and ? = '' 
+							            AND ia.Date >= concat(curdate() + interval -31 day,' 00:00:00') 
+							            AND ia.Date <= now() )
+							        OR (? != '' and ? != '' 
+							            AND ia.Date  >= ? 
+							            AND ia.Date <= ?)
+							    )"; 
 		
-			        $rs =  $this->m_model->execSQL($query, [$outlet])->result_array();
+			        $rs =  $this->m_model->execSQL($query, [$outlet, $firstDateSO, $endDate, $firstDateSO, $endDate, $firstDate, $lastDate])->result_array();
  	      
 			    break;
 			   case "di":
@@ -1530,9 +1558,18 @@ class Lookup extends REST_Controller
 				               b.outlet_address as outlet_address, ia.Notes as notes 
 						        FROM titemadjustment ia
 						         LEFT JOIN outlet b ON ia.WarehouseID = b.id 
-						       where b.id= ? and ia.DocType='DI' and ia.Void = 0"; 
+						       where b.id= ? and ia.DocType='DI' and ia.Void = 0
+						       -- filter tanggal
+							    AND (
+							        (? = '' and ? = '' 
+							            AND ia.Date >= concat(curdate() + interval -31 day,' 00:00:00') 
+							            AND ia.Date <= now() )
+							        OR (? != '' and ? != '' 
+							            AND ia.Date  >= ? 
+							            AND ia.Date <= ?)
+							    )"; 
 		
-			        $rs =  $this->m_model->execSQL($query, [$outlet])->result_array();
+			        $rs =  $this->m_model->execSQL($query, [$outlet, $firstDateSO, $endDate, $firstDateSO, $endDate, $firstDate, $lastDate])->result_array();
  	      
 			    break;   
 			}
