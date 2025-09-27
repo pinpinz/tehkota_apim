@@ -1,2 +1,35 @@
-# application/config/config.php
-# application/config/database.php
+# ============================================
+# CodeIgniter 3 .gitignore
+# ============================================
+
+# Log files
+/application/logs/*
+!/application/logs/index.html
+
+# Cache files
+/application/cache/*
+!/application/cache/index.html
+
+# Sensitive config
+/application/config/database.php
+
+# Vendor (kalau pakai Composer)
+/vendor/
+
+# Environment (optional pakai env sendiri)
+.env
+.env.*
+
+# IDE / Editor
+.idea/
+.vscode/
+*.sublime-workspace
+*.sublime-project
+
+# System generated
+*.bak
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
