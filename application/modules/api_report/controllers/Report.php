@@ -1113,6 +1113,8 @@ class Report extends REST_Controller
         $status = false;
         if ( $difference->days <= $rangedate && $firstDate != '' && $lastDate != '' /*&& (strpos($outlet,",") == false)*/) {
            $status = true;
+        }else if ($case == 'grafik') {
+           $status = true;
         }else{
            $status = false;
         }
@@ -1676,108 +1678,49 @@ class Report extends REST_Controller
           break;
           case "grafik":
 
-              $query = "SELECT DAYNAME(CURDATE() - INTERVAL 6 DAY) AS day_name,
-                               SUM(tto.payment_amount_plus_tax) AS total_payment_amount
+              // Ambil data 7 hari terakhir (H-6 s/d H)
+              $query = "SELECT DATE(tto.transaction_date) as tgl,
+                               DAYNAME(tto.transaction_date) as day_name,
+                               SUM(tto.payment_amount_plus_tax) as total_payment_amount
                         FROM tenant_transaction_order tto
-                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                        JOIN outlet o ON cr.outlet_id = o.id
-                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 6 DAY
+                        JOIN outlet o ON tto.outlet_id = o.id
+                        WHERE tto.transaction_date >= CURDATE() - INTERVAL 6 DAY
+                          AND tto.transaction_date < CURDATE() + INTERVAL 1 DAY
                           AND tto.is_refound = 0
                           AND o.id = ?
                           AND (? IS NULL OR ? = '' OR tto.shipment = ?)
+                        GROUP BY DATE(tto.transaction_date)";
 
-                        UNION ALL
+              $params = [$outlet, $shipment, $shipment, $shipment];
 
-                        SELECT DAYNAME(CURDATE() - INTERVAL 5 DAY),
-                               SUM(tto.payment_amount_plus_tax)
-                        FROM tenant_transaction_order tto
-                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                        JOIN outlet o ON cr.outlet_id = o.id
-                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 5 DAY
-                          AND tto.is_refound = 0
-                          AND o.id = ?
-                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
+              $result = $this->m_model->execSQL($query, $params)->result_array();
 
-                        UNION ALL
-
-                        SELECT DAYNAME(CURDATE() - INTERVAL 4 DAY),
-                               SUM(tto.payment_amount_plus_tax)
-                        FROM tenant_transaction_order tto
-                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                        JOIN outlet o ON cr.outlet_id = o.id
-                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 4 DAY
-                          AND tto.is_refound = 0
-                          AND o.id = ?
-                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
-
-                        UNION ALL
-
-                        SELECT DAYNAME(CURDATE() - INTERVAL 3 DAY),
-                               SUM(tto.payment_amount_plus_tax)
-                        FROM tenant_transaction_order tto
-                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                        JOIN outlet o ON cr.outlet_id = o.id
-                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 3 DAY
-                          AND tto.is_refound = 0
-                          AND o.id = ?
-                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
-
-                        UNION ALL
-
-                        SELECT DAYNAME(CURDATE() - INTERVAL 2 DAY),
-                               SUM(tto.payment_amount_plus_tax)
-                        FROM tenant_transaction_order tto
-                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                        JOIN outlet o ON cr.outlet_id = o.id
-                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 2 DAY
-                          AND tto.is_refound = 0
-                          AND o.id = ?
-                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
-
-                        UNION ALL
-
-                        SELECT DAYNAME(CURDATE() - INTERVAL 1 DAY),
-                               SUM(tto.payment_amount_plus_tax)
-                        FROM tenant_transaction_order tto
-                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                        JOIN outlet o ON cr.outlet_id = o.id
-                        WHERE DATE(tto.transaction_date) = CURDATE() - INTERVAL 1 DAY
-                          AND tto.is_refound = 0
-                          AND o.id = ?
-                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
-
-                        UNION ALL
-
-                        SELECT DAYNAME(CURDATE()),
-                               SUM(tto.payment_amount_plus_tax)
-                        FROM tenant_transaction_order tto
-                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                        JOIN outlet o ON cr.outlet_id = o.id
-                        WHERE DATE(tto.transaction_date) = CURDATE()
-                          AND tto.is_refound = 0
-                          AND o.id = ?
-                          AND (? IS NULL OR ? = '' OR tto.shipment = ?)
-                        ";
-
-              $params = [
-                            $outlet, $shipment, $shipment, $shipment,
-                            $outlet, $shipment, $shipment, $shipment,
-                            $outlet, $shipment, $shipment, $shipment,
-                            $outlet, $shipment, $shipment, $shipment,
-                            $outlet, $shipment, $shipment, $shipment,
-                            $outlet, $shipment, $shipment, $shipment,
-                            $outlet, $shipment, $shipment, $shipment
-                        ];
-
-              //var_dump($query);
-              $rs['items'] =  $this->m_model->execSQL($query, $params)->result_array();
-              
+              $items = [];
               $total_payment_amount_all = 0;
-              
-              foreach($rs['items'] as $list) {
-                   $total_payment_amount_all += ($list['total_payment_amount']);
+
+              // buat mapping tanggal 7 hari ke belakang
+              for ($i = 6; $i >= 0; $i--) {
+                  $dateKey = date('Y-m-d', strtotime("-{$i} day"));
+                  $items[$dateKey] = [
+                      'day_name' => date('l', strtotime($dateKey)),
+                      'total_payment_amount' => 0
+                  ];
               }
 
+              // masukkan hasil query ke mapping
+              foreach ($result as $row) {
+                  $tgl = $row['tgl'];
+                  if (isset($items[$tgl])) {
+                      $items[$tgl]['total_payment_amount'] = (float) $row['total_payment_amount'];
+                  }
+              }
+
+              // hitung total semua
+              foreach ($items as $row) {
+                  $total_payment_amount_all += $row['total_payment_amount'];
+              }
+
+              $rs['items'] = array_values($items);
               $rs['total_payment_amount_all'] = $total_payment_amount_all;    
                
           break;
