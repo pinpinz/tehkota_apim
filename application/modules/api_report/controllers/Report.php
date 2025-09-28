@@ -1063,7 +1063,7 @@ class Report extends REST_Controller
         $difference  = date_diff(date_create($firstDate), date_create($lastDate));
         
         $status = false;
-        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '' && (strpos($outlet,",") == false)) {
+        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '' /*&& (strpos($outlet,",") == false)*/) {
            $status = true;
         }else{
            $status = false;
@@ -1085,11 +1085,10 @@ class Report extends REST_Controller
                           (
                               SELECT SUM(payment_amount_plus_tax)
                               FROM tenant_transaction_order tto2
-                              JOIN cash_reg cr2 ON tto2.cash_register_id = cr2.id
-                              JOIN outlet o2 ON cr2.outlet_id = o2.id
+                              JOIN outlet o2 ON tto2.outlet_id = o2.id
                               WHERE tto2.is_refound = 0
                                 AND o2.id = ?
-                                AND (? IS NULL OR ? = '' OR cr2.open_by = ?)
+                                AND (? IS NULL OR ? = '' OR tto2.created_by = ?)
                                 AND (? IS NULL OR ? = '' OR tto2.shipment = ?)
                                 AND (
                                     (? IS NULL OR ? = '') OR 
@@ -1097,11 +1096,10 @@ class Report extends REST_Controller
                                 )
                           ) AS total_payment_amount
                       FROM tenant_transaction_order tto
-                      JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                      JOIN outlet o ON cr.outlet_id = o.id
+                      JOIN outlet o ON tto.outlet_id = o.id
                       WHERE tto.is_refound = 0
                         AND o.id = ?
-                        AND (? IS NULL OR ? = '' OR cr.open_by = ?)
+                        AND (? IS NULL OR ? = '' OR tto.created_by = ?)
                         AND (? IS NULL OR ? = '' OR tto.shipment = ?)
                         AND (
                             (? IS NULL OR ? = '') OR 
@@ -1154,8 +1152,7 @@ class Report extends REST_Controller
                                         
                                      FROM tenant_transaction_order tto
                                        left JOIN tenant_transaction_item tti on tto.id = tti.id 
-                                       join cash_reg cr on tto.cash_register_id=cr.id
-                                       JOIN outlet o on cr.outlet_id=o.id
+                                       JOIN outlet o on tto.outlet_id=o.id
                                        join product p on tti.product_id=p.id
                                        join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
                                        join reg_districts rd on o.id_district=rd.id
@@ -1174,7 +1171,7 @@ class Report extends REST_Controller
                                      )
                                    AND  
                                      o.id in (?) AND
-                                     (? IS NULL OR ? = '' OR cr.open_by = ?) 
+                                     (? IS NULL OR ? = '' OR tto.created_by = ?) 
                                      AND
                                      (? IS NULL OR ? = '' OR tto.shipment = ?) 
                                      order by o.id asc"; 
@@ -1406,13 +1403,12 @@ class Report extends REST_Controller
                                      o.id as outlet_id, o.outlet_address, tto.payment_method, pmm.payment_name, tto.id, tto.payment_amount_plus_tax
                                       
                                     FROM tenant_transaction_order tto
-                                     join cash_reg cr on tto.cash_register_id=cr.id
-                                     JOIN outlet o on cr.outlet_id=o.id
+                                     JOIN outlet o on tto.outlet_id=o.id
                                      JOIN payment_method_mitra pmm on tto.payment_method=pmm.id
                                            
                                     WHERE tto.is_refound = 0
                                         AND o.id IN (?)
-                                        AND (? IS NULL OR ? = '' OR cr.open_by = ?)
+                                        AND (? IS NULL OR ? = '' OR tto.created_by = ?)
                                         AND (? IS NULL OR ? = '' OR tto.shipment = ?)
                                         AND (
                                             (? IS NOT NULL AND ? != '' AND tto.transaction_date >= ? AND tto.transaction_date <= ?)
@@ -1434,6 +1430,7 @@ class Report extends REST_Controller
                                   ];
 
                           $rows = $this->m_model->execSQL($query2, $params3)->result_array();
+                          // $final_sql = get_interpolated_query($this->db, $query2, $params3);
                             
                           
         //===================================================================================================================//
@@ -1552,8 +1549,7 @@ class Report extends REST_Controller
                             ) as total_payment_amount
                         FROM tenant_transaction_order tto
                         JOIN tenant_transaction_item tti ON tto.id = tti.id
-                        JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                        JOIN outlet o ON cr.outlet_id = o.id
+                        JOIN outlet o ON tto.outlet_id = o.id
                         JOIN product p ON tti.product_id = p.id
                         JOIN product_category pc ON p.product_category = pc.id AND pc.non_stock = 0
                         WHERE 
@@ -1563,7 +1559,7 @@ class Report extends REST_Controller
                             )
                             AND tto.is_refound = 0
                             AND o.id = ?
-                            AND (? = '' OR cr.open_by = ?)
+                            AND (? = '' OR tto.created_by = ?)
                             AND (? = '' OR tto.shipment = ?)
                             AND (
                                 (? != '' AND ? = ''  AND p.id = ?)
@@ -1606,13 +1602,12 @@ class Report extends REST_Controller
                           
                       FROM tenant_transaction_order tto
                       JOIN tenant_transaction_item tti ON tto.id = tti.id
-                      JOIN cash_reg cr ON tto.cash_register_id = cr.id
-                      JOIN outlet o ON cr.outlet_id = o.id
+                      JOIN outlet o ON tto.outlet_id = o.id
                       JOIN product p ON tti.product_id = p.id
                       JOIN product_category pc ON p.product_category = pc.id AND pc.non_stock = 0
                       WHERE tto.is_refound = 0
                         AND o.id = ?
-                        AND (? IS NULL OR ? = '' OR cr.open_by = ?)
+                        AND (? IS NULL OR ? = '' OR tto.created_by = ?)
                         AND (? IS NULL OR ? = '' OR tto.shipment = ?)
                       GROUP BY p.product_category, pc.product_category_name
                       ";

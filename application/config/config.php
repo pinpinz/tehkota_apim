@@ -25,10 +25,12 @@ date_default_timezone_set('Asia/Jakarta');
 | a PHP script and you can easily do that on your own.
 |
 */
-
-$root = "https://".$_SERVER['HTTP_HOST'];
-$root .= str_replace(basename($_SERVER['SCRIPT_NAME']),"",$_SERVER['SCRIPT_NAME']);
+$root = "https://" . $_SERVER['HTTP_HOST'];
+$root .= str_replace(basename($_SERVER['SCRIPT_NAME']), "", $_SERVER['SCRIPT_NAME']);
 $config['base_url']    = "$root";
+// $config['base_url'] = 'https://internal.tehkota.co.id/';
+//$config['base_url'] = 'https://apim.tehkota.co.id/'; // LIVE
+// $config['base_url'] = 'http://localhost/apim.tehkota.co.id/'; // DEV
 
 /*
 |--------------------------------------------------------------------------
@@ -389,11 +391,11 @@ $config['encryption_key'] = '';
 | except for 'cookie_prefix' and 'cookie_httponly', which are ignored here.
 |
 */
-// $config['sess_driver'] = 'files';
+ $config['sess_driver'] = 'files';
 $config['sess_cookie_name'] = 'ci_session';
 // $config['sess_samesite'] = 'Lax';
 $config['sess_expiration'] = 0;
-$config['sess_save_path'] = '/home/tehkotai/batch2apim.tehkota.co.id/tmp_session';
+$config['sess_save_path'] = '/var/www/apim.tehkota.co.id/tmp_session';
 $config['sess_match_ip'] = FALSE;
 $config['sess_time_to_update'] = 300;
 $config['sess_regenerate_destroy'] = TRUE;
