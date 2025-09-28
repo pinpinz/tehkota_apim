@@ -1207,6 +1207,14 @@ class Lookup extends REST_Controller
             $outlet = $this->input->get('outlet');
             $firstDateSO = trim($this->input->get('start_date') ?? '');
             
+            if ($firstDateSO !== '') {
+              $firstDateSO1 = $firstDateSO.' 00:00:00';
+            }
+
+            if ($firstDateSO !== '') {
+              $firstDateSO2 = $firstDateSO.' 23:59:59';
+            }
+            
             $firstDate = $this->input->get('start_date').' 00:00:00';
             $lastDate = $this->input->get('end_date').' 23:59:59';
             
@@ -1474,7 +1482,7 @@ class Lookup extends REST_Controller
 					    $outlet, $outlet,                           // filter outlet
 					    $cash_register_id, $cash_register_id,       // filter cash register
 					    $payment_method, $payment_method, $payment_method, // filter payment
-					    $endDate, $firstDateSO." 00:00:00", $firstDateSO." 23:59:59", // tanggal mode 1
+					    $endDate, $firstDateSO1, $firstDateSO2, // tanggal mode 1
 					    $endDate, $firstDate, $lastDate            // tanggal mode 2
 					];
 

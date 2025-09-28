@@ -87,17 +87,27 @@ class Report extends REST_Controller
         $role = $this->input->get('role');
         $outlet = $this->input->get('outlet');
         
-        $firstDate = $this->input->get('firstdate').' 00:00:00';
-        $lastDate = $this->input->get('lastdate').' 23:59:59';
-       
+        $firstDate = trim($this->input->get('firstdate') ?? '');
+        $lastDate  = trim($this->input->get('lastdate') ?? '');
+
+        // Tambahkan jam jika tidak kosong
+        if ($firstDate !== '') {
+            $firstDate .= ' 00:00:00';
+        }
+        if ($lastDate !== '') {
+            $lastDate .= ' 23:59:59';
+        }
         //=============================otomatis clocout jika sudah melewati hari ini============================//
         // $query0 = "update attedance set departure_date = concat(DATE_FORMAT(arrival_date, '%Y-%m-%d'),' 23:59:59')
         //             where ifnull(departure_date,0) = 0 and concat(DATE_FORMAT(arrival_date, '%Y-%m-%d'),' 23:59:59') <= now()";
         // $rs0 = $this->m_model->execSQL($query0);
         //=============================otomatis clocout jika sudah melewati hari ini============================//
         
-            $status = false;
-        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '') {
+        $difference  = date_diff(date_create($firstDate), date_create($lastDate));
+        $rangedate =  31;
+
+        $status = false;
+        if ( $difference->days <= $rangedate && $firstDate != '' && $lastDate != '') {
            $status = true;
         }else{
            $status = false;
@@ -158,7 +168,7 @@ class Report extends REST_Controller
       }else{
           $result = [
              'status' => false,
-             'message'  => 'data tidak ditemukan / jarak tanggal tidak lebih dari 31 hari',
+             'message'  => 'data tidak ditemukan / range date maximal '.$rangedate,
              'data'      => [],
           ];
       }
@@ -173,11 +183,22 @@ class Report extends REST_Controller
         $outlet = $this->input->get('outlet');
         $user_cashier_id  = $this->input->get('user_cashier_id');
 
-        $firstDate = $this->input->get('firstdate').' 00:00:00';
-        $lastDate = $this->input->get('lastdate').' 23:59:59';
-       
+        $firstDate = trim($this->input->get('firstdate') ?? '');
+        $lastDate  = trim($this->input->get('lastdate') ?? '');
+
+        // Tambahkan jam jika tidak kosong
+        if ($firstDate !== '') {
+            $firstDate .= ' 00:00:00';
+        }
+        if ($lastDate !== '') {
+            $lastDate .= ' 23:59:59';
+        }
+        
+        $difference  = date_diff(date_create($firstDate), date_create($lastDate));
+        $rangedate =  31;
+
         $status = false;
-        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '') {
+        if ( $difference->days <= $rangedate && $firstDate != '' && $lastDate != '') {
            $status = true;
         }else{
            $status = false;
@@ -218,7 +239,7 @@ class Report extends REST_Controller
       }else{
           $result = [
              'status' => false,
-             'message'  => 'data tidak ditemukan / jarak tanggal tidak lebih dari 31 hari',
+             'message'  => 'data tidak ditemukan / range date maximal '.$rangedate,
              'data'      => [],
           ];
       }
@@ -718,13 +739,22 @@ class Report extends REST_Controller
     function adjust_out_get()
     {
         $outlet  = $this->input->get('outlet');
-        $firstDate = $this->input->get('firstdate').' 00:00:00';
-        $lastDate = $this->input->get('lastdate').' 23:59:59';
+        $firstDate = trim($this->input->get('firstdate') ?? '');
+        $lastDate  = trim($this->input->get('lastdate') ?? '');
+
+        // Tambahkan jam jika tidak kosong
+        if ($firstDate !== '') {
+            $firstDate .= ' 00:00:00';
+        }
+        if ($lastDate !== '') {
+            $lastDate .= ' 23:59:59';
+        }
 
         $difference  = date_diff(date_create($firstDate), date_create($lastDate));
-        
+        $rangedate =  31;
+
         $status = false;
-        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '' ) {
+        if ( $difference->days <= $rangedate && $firstDate != '' && $lastDate != '' ) {
            $status = true;
         }else{
            $status = false;
@@ -849,7 +879,7 @@ class Report extends REST_Controller
       }else{
           $result = [
              'status'  => false,
-             'message' => 'data tidak ditemukan',
+             'message' => 'data tidak ditemukan / range date maximal '.$rangedate.'',
              'data'    => [],
           ];
       }
@@ -861,13 +891,22 @@ class Report extends REST_Controller
     function adjust_in_get()
     {
         $outlet  = $this->input->get('outlet');
-        $firstDate = $this->input->get('firstdate').' 00:00:00';
-        $lastDate = $this->input->get('lastdate').' 23:59:59';
+        $firstDate = trim($this->input->get('firstdate') ?? '');
+        $lastDate  = trim($this->input->get('lastdate') ?? '');
+
+        // Tambahkan jam jika tidak kosong
+        if ($firstDate !== '') {
+            $firstDate .= ' 00:00:00';
+        }
+        if ($lastDate !== '') {
+            $lastDate .= ' 23:59:59';
+        }
 
         $difference  = date_diff(date_create($firstDate), date_create($lastDate));
-        
+        $rangedate =  31;
+
         $status = false;
-        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '' ) {
+        if ( $difference->days <= $rangedate && $firstDate != '' && $lastDate != '' ) {
            $status = true;
         }else{
            $status = false;
@@ -991,7 +1030,7 @@ class Report extends REST_Controller
       }else{
           $result = [
              'status'  => false,
-             'message' => 'data tidak ditemukan',
+             'message' => 'data tidak ditemukan / range date maximal '.$rangedate,
              'data'    => [],
           ];
       }
@@ -1057,13 +1096,22 @@ class Report extends REST_Controller
         $product = trim($this->input->get('product') ?? '');
         $product_category = trim($this->input->get('product_category') ?? '');
 
-        $firstDate = trim($this->input->get('firstdate').' 00:00:00' ?? '');
-        $lastDate = trim($this->input->get('lastdate').' 23:59:59' ?? '');
+        $firstDate = trim($this->input->get('firstdate') ?? '');
+        $lastDate  = trim($this->input->get('lastdate') ?? '');
+
+        // Tambahkan jam jika tidak kosong
+        if ($firstDate !== '') {
+            $firstDate .= ' 00:00:00';
+        }
+        if ($lastDate !== '') {
+            $lastDate .= ' 23:59:59';
+        }
 
         $difference  = date_diff(date_create($firstDate), date_create($lastDate));
+        $rangedate =  31;
         
         $status = false;
-        if ( $difference->days <= 31 && $firstDate != '' && $lastDate != '' /*&& (strpos($outlet,",") == false)*/) {
+        if ( $difference->days <= $rangedate && $firstDate != '' && $lastDate != '' /*&& (strpos($outlet,",") == false)*/) {
            $status = true;
         }else{
            $status = false;
@@ -1746,7 +1794,7 @@ class Report extends REST_Controller
       }else{
           $result = [
              'status'   => false,
-             'message'  => 'data tidak ditemukan',
+             'message'  => 'data tidak ditemukan / range date maximal '.$rangedate,
              'data'     => [],
           ];
       }
@@ -1764,8 +1812,16 @@ class Report extends REST_Controller
         $user_cashier_id = safeStr($this->input->get('user_cashier_id'));
         $product = safeStr($this->input->get('product'));
         $product_category = safeStr($this->input->get('product_category'));
-        $firstDate = safeStr($this->input->get('firstdate').' 00:00:00');
-        $lastDate = safeStr($this->input->get('lastdate').' 23:59:59');
+        $firstDate = safeStr($this->input->get('firstdate'));
+        $lastDate  = safeStr($this->input->get('lastdate'));
+
+        // Tambahkan jam jika tidak kosong
+        if ($firstDate !== '') {
+            $firstDate .= ' 00:00:00';
+        }
+        if ($lastDate !== '') {
+            $lastDate .= ' 23:59:59';
+        }
       
         switch ($case_or) {
           case "pendapatan":
