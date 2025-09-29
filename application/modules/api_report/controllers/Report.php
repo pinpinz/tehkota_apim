@@ -288,15 +288,16 @@ class Report extends REST_Controller
             "details"         => []
         ];
 
-        $paymentTotals = [];
-        $seenOrders = []; // untuk mencegah double count total_order
+        $paymentTotals   = [];
+        $seenOrderTotal  = []; // untuk total_order
+        $seenOrderPay    = []; // untuk payment method
 
         foreach ($data as $row) {
             if ((int)$row['cash_register_id'] !== (int)$cash_register_id) {
                 continue;
             }
 
-            // 1) Hitung total_order_pcs
+            // 1) Hitung total_order_pcs (hitung per item, filter kategori)
             $cat = $row['product_category_name'];
             if ($cat !== null &&
                 stripos($cat, 'Cup') === false &&
@@ -305,9 +306,9 @@ class Report extends REST_Controller
             }
 
             // 2) Hitung total_order (hanya sekali per order_id)
-            if (!isset($seenOrders[$row['order_id']])) {
+            if (!isset($seenOrderTotal[$row['order_id']])) {
                 $rs->total_order += (float)$row['payment_amount_plus_tax'];
-                $seenOrders[$row['order_id']] = true;
+                $seenOrderTotal[$row['order_id']] = true;
             }
 
             // 3) Hitung per payment method (juga sekali per order_id)
@@ -315,13 +316,23 @@ class Report extends REST_Controller
             if (!isset($paymentTotals[$name])) {
                 $paymentTotals[$name] = 0;
             }
-            if (isset($seenOrders[$row['order_id']]) && $seenOrders[$row['order_id']] === true) {
+
+            if (!isset($seenOrderPay[$row['order_id']])) {
                 $paymentTotals[$name] += (float)$row['payment_amount_plus_tax'];
-                // tandai sudah dihitung
-                $seenOrders[$row['order_id']] = 'counted';
+                $seenOrderPay[$row['order_id']] = true;
             }
         }
-      
+
+        // susun details dengan index
+        $index = 1;
+        foreach ($paymentTotals as $name => $total) {
+            $rs->details[] = [
+                "index" => $index++,
+                "name"  => $name,
+                "total" => $total
+            ];
+        }
+              
       if (!empty($rs)){  
           $result = [
              'status' => true,
