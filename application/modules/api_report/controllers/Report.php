@@ -390,8 +390,7 @@ class Report extends REST_Controller
                                join tenant_transaction_order tto on tti.id=tto.id
                                join product p on tti.product_id=p.id and p.published=1
                                join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                               join cash_reg cr on tto.cash_register_id=cr.id
-                               JOIN outlet o on cr.outlet_id=o.id
+                               JOIN outlet o on tto.outlet_id=o.id
                              where 
                                STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= ? AND
                                /*SUDAH ADA FILTER VOID TRANSAKSI*/
@@ -411,273 +410,27 @@ class Report extends REST_Controller
        break;
        case "akanhabis":
             $query = "/**************CASE AKANHABIS************/
-                  SELECT * 
-                   FROM ( 
-                  SELECT ItemCode as product_id, ItemName as product_name, ifnull(sum(Beginning+Debit-Credit),0) as qty
-                          FROM (
-                             
-                          select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
-                              
-                              
-                            /*---------------------------------------------------------------------------------------*/ 
-                            /*---MUTASI TRANSAKSI--------------------------------------------------------------------*/ 
-                            /*---------------------------------------------------------------------------------------*/
-
-                            /*-- DI (-/+) */ 
-                              select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                   0 as Beginning,
-                                  sum(case when id.DocType = 'DI' then idd.Qty else 0 end) as Debit,
-                                  sum(case when id.DocType = 'DO' then idd.Qty else 0 end) as Credit
-
-                              from 
-                               titemadjustment id
-                                join titemadjustmentdtl idd on idd.DocID = id.ID 
-                                join product p on idd.ItemID=p.id and p.published=1
-                                join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
-                                join outlet o on o.id=id.WarehouseID
-                              where 
-                                 id.Void = 0 AND
-                                 o.id = ?
-                              group by p.id, o.id
-                                  
-                          UNION ALL 
-
-                            /*-- Item Transfer In/Out (+/-) */ 
-                            select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                 0 as Beginning, 
-                                 sum(case when itd.BaseStock = 1  then itd.QtyBase else 0 end) as Debit, 
-                                 sum(case when itd.BaseStock = -1 then itd.QtyBase else 0 end) as Credit
-                            from 
-                             titemtransferoutletdtl itd
-                              join titemtransferoutlet it on itd.DocID = it.ID
-                              join product p on itd.ItemID=p.id
-                              JOIN outlet o on itd.WarehouseID=o.id
-                              join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
-                            where 
-                               it.Void = 0 AND
-                               o.id = ?
-                              group by p.id, o.id
-
-                          UNION ALL
-
-                            /*-- MAO (+) */ 
-                              select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                   0 as Beginning,
-                                     sum(case when maoip.qty_conv_cup > 0 then maoip.qty_conv_cup 
-                                     when maoip.qty_conv_bubuk > 0 then maoip.qty_conv_bubuk
-                                     when maoip.qty_conv_biang > 0 then maoip.qty_conv_biang
-                                     when maoip.qty_conv_makanan > 0 then maoip.qty_conv_makanan
-                                     else 0 end) 
-                                     as Debit, 
-                                   0 as Credit
-                              from 
-                               mitra_admission_order mao
-                                join mitra_admission_order_item_paket maoip on maoip.mao_id=mao.id
-                                join product p on maoip.product_id=p.id and p.published=1
-                                join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
-                                join outlet o on o.id_mao=mao.id
-                                join user u on mao.id_user=u.id
-                              where 
-                                 /*REVIEW YA..*/
-                                 mao.submission_accepted = 1 AND
-                                 o.id = ?
-                              group by p.id, o.id
-
-                           UNION ALL
-
-                            /*-- Item PO (+) */   
-                            /*-- Outlet Purchase Order (+) */ 
-                            select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                 0 as Beginning,
-                                 sum(case when opoi.qty_conv_cup > 0 then opoi.qty_conv_cup 
-                                     when opoi.qty_conv_bubuk > 0 then opoi.qty_conv_bubuk
-                                     when opoi.qty_conv_biang > 0 then opoi.qty_conv_biang
-                                     when opoi.qty_conv_makanan > 0 then opoi.qty_conv_makanan
-                                     else 0 end) 
-                                     as Debit, 
-                                 0 as Credit
-
-                            from
-                              outlet_purchase_order_item opoi
-                               join product p on opoi.product_id=p.id and p.published=1
-                               join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
-                               join outlet_purchase_order opo on opoi.po_id=opo.id
-                               join outlet_purchase_order_log opol on opol.id=opo.id
-                               JOIN actor aopol on opol.po_verificator_id=aopol.id
-                               JOIN outlet o on opo.outlet_id=o.id
-                             where 
-                               
-                               aopol.step = 1 AND ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                               o.id = ?
-                               group by p.id, o.id
-                 
-                           UNION ALL 
-
-                            /*-- Item SO/JUAL (-) */   
-                            /*-- Outlet Tenant (-) */ 
-                            select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                 0 as Beginning,
-                                 0 as Debit,
-                                 sum(tti.quantity) as Credit
-
-                            from
-                              tenant_transaction_item tti
-                               join tenant_transaction_order tto on tti.id=tto.id
-                               join product p on tti.product_id=p.id and p.published=1
-                               join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
-                               join cash_reg cr on tto.cash_register_id=cr.id
-                               JOIN outlet o on cr.outlet_id=o.id
-                             where 
-                               /*SUDAH ADA FILTER VOID TRANSAKSI*/
-                               tto.is_refound = 0 AND
-                               o.id = ?
-                               group by p.id, o.id                                            
-                                      
-                          ) as x 
-                          Group by x.ItemCode, x.ItemName, x.WarehouseCode, x.Unit
-                        ) as y
-                        Group by y.ItemCode, y.ItemName
-                      ) as z   
-                      where qty != 0
-                     order by z.qty ASC
-                    LIMIT 5";      
+                      SELECT ops.ItemCode as product_id, ops.ItemName as product_name, ops.Balance as qty 
+                        from outlet_product_stock ops
+                          join product p on ops.ItemCode=p.id and p.published=1
+                          join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
+                      where ops.Outlet = ? and ops.Balance != 0 
+                      order by ops.Balance ASC
+                      LIMIT 5";      
               
-              $params = [$outlet, $outlet, $outlet, $outlet, $outlet];
+              $params = [$outlet];
                     
           break;
           case "habis":
             $query  = "/**************CASE HABIS************/
-                  SELECT * 
-                   FROM ( 
-                  SELECT ItemCode as product_id, ItemName as product_name, ifnull(sum(Beginning+Debit-Credit),0) as qty
-                          FROM (
-                             
-                          select ItemCode, ItemName, WarehouseCode, Unit, SUM(Beginning) as Beginning, SUM(Debit) as Debit, SUM(Credit) as Credit from (
-                              
-                              
-                            /*---------------------------------------------------------------------------------------*/ 
-                            /*---MUTASI TRANSAKSI--------------------------------------------------------------------*/ 
-                            /*---------------------------------------------------------------------------------------*/
-
-                            /*-- DO/DI (-/+) */ 
-                              select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                   0 as Beginning,
-                                  sum(case when id.DocType = 'DI' then idd.Qty else 0 end) as Debit,
-                                  sum(case when id.DocType = 'DO' then idd.Qty else 0 end) as Credit
-
-                              from 
-                               titemadjustment id
-                                join titemadjustmentdtl idd on idd.DocID = id.ID 
-                                join product p on idd.ItemID=p.id and p.published=1
-                                join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
-                                join outlet o on o.id=id.WarehouseID
-                              where 
-                                 id.Void = 0 AND
-                                 o.id = ?
-                              group by p.id, o.id
-      
-                          UNION ALL 
-
-                            /*-- Item Transfer In/Out (+/-) */ 
-                            select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                 0 as Beginning, 
-                                 sum(case when itd.BaseStock = 1  then itd.QtyBase else 0 end) as Debit, 
-                                 sum(case when itd.BaseStock = -1 then itd.QtyBase else 0 end) as Credit
-                            from 
-                             titemtransferoutletdtl itd
-                              join titemtransferoutlet it on itd.DocID = it.ID
-                              join product p on itd.ItemID=p.id
-                              JOIN outlet o on itd.WarehouseID=o.id
-                              join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
-                            where 
-                               it.Void = 0 AND
-                               o.id = ?
-                              group by p.id, o.id
-
-                          UNION ALL
-
-                            /*-- MAO (+) */ 
-                              select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                   0 as Beginning,
-                                   sum(case when maoip.qty_conv_cup > 0 then maoip.qty_conv_cup 
-                                     when maoip.qty_conv_bubuk > 0 then maoip.qty_conv_bubuk
-                                     when maoip.qty_conv_biang > 0 then maoip.qty_conv_biang
-                                     when maoip.qty_conv_makanan > 0 then maoip.qty_conv_makanan
-                                     else 0 end) 
-                                     as Debit, 
-                                   0 as Credit
-                              from 
-                               mitra_admission_order mao
-                                join mitra_admission_order_item_paket maoip on maoip.mao_id=mao.id
-                                join product p on maoip.product_id=p.id and p.published=1
-                                join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
-                                join outlet o on o.id_mao=mao.id
-                                join user u on mao.id_user=u.id
-                              where 
-                                 /*REVIEW YA..*/
-                                 mao.submission_accepted = 1 AND
-                                 o.id = ?
-                              group by p.id, o.id
-
-                           UNION ALL
-
-                            /*-- Item PO (+) */   
-                            /*-- Outlet Purchase Order (+) */ 
-                            select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                 0 as Beginning,
-                                 sum(case when opoi.qty_conv_cup > 0 then opoi.qty_conv_cup 
-                                     when opoi.qty_conv_bubuk > 0 then opoi.qty_conv_bubuk
-                                     when opoi.qty_conv_biang > 0 then opoi.qty_conv_biang
-                                     when opoi.qty_conv_makanan > 0 then opoi.qty_conv_makanan
-                                     else 0 end) 
-                                     as Debit, 
-                                 0 as Credit
-
-                            from
-                              outlet_purchase_order_item opoi
-                               join product p on opoi.product_id=p.id and p.published=1
-                               join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
-                               join outlet_purchase_order opo on opoi.po_id=opo.id
-                               join outlet_purchase_order_log opol on opol.id=opo.id
-                               JOIN actor aopol on opol.po_verificator_id=aopol.id
-                               JOIN outlet o on opo.outlet_id=o.id
-                             where 
-                               
-                               aopol.step = 1 AND ifnull(opol.pending_act,0) = 5 and /*ifnull(opol.setteled,0) = 1 and dipakai nanti outlet konfirmasi barang diterima*/  
-                               o.id = ?
-                               group by p.id, o.id
-                 
-                           UNION ALL 
-
-                            /*-- Item SO/JUAL (-) */   
-                            /*-- Outlet Tenant (-) */ 
-                            select p.id as ItemCode, p.name as ItemName, o.id as WarehouseCode, p.product_unit as Unit,
-                                 0 as Beginning,
-                                 0 as Debit,
-                                 sum(tti.quantity) as Credit
-
-                            from
-                              tenant_transaction_item tti
-                               join tenant_transaction_order tto on tti.id=tto.id
-                               join product p on tti.product_id=p.id and p.published=1
-                               join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
-                               join cash_reg cr on tto.cash_register_id=cr.id
-                               JOIN outlet o on cr.outlet_id=o.id
-                             where 
-                               /*SUDAH ADA FILTER VOID TRANSAKSI*/
-                               tto.is_refound = 0 AND
-                               o.id = ?
-                               group by p.id, o.id                                            
-                                      
-                          ) as x 
-                          Group by x.ItemCode, x.ItemName, x.WarehouseCode, x.Unit
-                        ) as y
-                        Group by y.ItemCode, y.ItemName
-                      ) as z   
-                     where qty <= 0  
-                     order by z.qty ASC"; 
+                      SELECT ops.ItemCode as product_id, ops.ItemName as product_name, ops.Balance as qty 
+                        from outlet_product_stock ops
+                          join product p on ops.ItemCode=p.id and p.published=1
+                          join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%') and (p.product_type != 'biang teh' and p.product_type != 'etc')
+                      where ops.Outlet = ? and ops.Balance <= 0 
+                      order by ops.Balance ASC"; 
             
-            $params = [$outlet, $outlet, $outlet, $outlet, $outlet];
+            $params = [$outlet];
                      
          break;  
          case "tidaklaku":
@@ -704,8 +457,7 @@ class Report extends REST_Controller
                                join tenant_transaction_order tto on tti.id=tto.id
                                join product p on tti.product_id=p.id and p.published=1
                                join product_category pc on p.product_category=pc.id and pc.non_stock=0 and (pc.product_category_name not like '%Cup%' and pc.product_category_name not like '%Bowl%')
-                               join cash_reg cr on tto.cash_register_id=cr.id
-                               JOIN outlet o on cr.outlet_id=o.id
+                               JOIN outlet o on tto.outlet_id=o.id
                              where 
                                STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= ? AND
                                /*SUDAH ADA FILTER VOID TRANSAKSI*/
@@ -1124,7 +876,7 @@ class Report extends REST_Controller
         $status = false;
         if ( $difference->days <= $rangedate && $firstDate != '' && $lastDate != '' /*&& (strpos($outlet,",") == false)*/) {
            $status = true;
-        }else if ($case == 'grafik') {
+        }else if ($case == 'grafik' or $case = 'category') {
            $status = true;
         }else{
            $status = false;
