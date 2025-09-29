@@ -83,99 +83,61 @@ class Report extends REST_Controller
 
   //=========================================================ANDROID=======================================================//   
    function attedance_employee_get()
-    {
-        $role = $this->input->get('role');
-        $outlet = $this->input->get('outlet');
-        
-        $firstDate = trim($this->input->get('firstdate') ?? '');
-        $lastDate  = trim($this->input->get('lastdate') ?? '');
+{
+    // --- Read & validate inputs ---
+    $role      = trim((string)($this->input->get('role') ?? ''));
+    $outlet    = trim((string)($this->input->get('outlet') ?? ''));
+    $firstDate = trim((string)($this->input->get('firstdate') ?? ''));
+    $lastDate  = trim((string)($this->input->get('lastdate') ?? ''));
 
-        // Tambahkan jam jika tidak kosong
-        if ($firstDate !== '') {
-            $firstDate .= ' 00:00:00';
-        }
-        if ($lastDate !== '') {
-            $lastDate .= ' 23:59:59';
-        }
-        //=============================otomatis clocout jika sudah melewati hari ini============================//
-        // $query0 = "update attedance set departure_date = concat(DATE_FORMAT(arrival_date, '%Y-%m-%d'),' 23:59:59')
-        //             where ifnull(departure_date,0) = 0 and concat(DATE_FORMAT(arrival_date, '%Y-%m-%d'),' 23:59:59') <= now()";
-        // $rs0 = $this->m_model->execSQL($query0);
-        //=============================otomatis clocout jika sudah melewati hari ini============================//
-        
-        $difference  = date_diff(date_create($firstDate), date_create($lastDate));
-        $rangedate =  31;
+    // Optional pagination
+    $limit  = (int)($this->input->get('limit') ?? 500);
+    $offset = (int)($this->input->get('offset') ?? 0);
+    if ($limit <= 0 || $limit > 5000) { $limit = 500; }  // safety cap
+    if ($offset < 0) { $offset = 0; }
 
-        $status = false;
-        if ( $difference->days <= $rangedate && $firstDate != '' && $lastDate != '') {
-           $status = true;
-        }else{
-           $status = false;
-        }
-
-        if ($status == true) {
-
-          $query  = "SELECT a.*, u.first_name, u.lastname, o.id as outlet_id, o.outlet_address
-                           from attedance a
-                             join user u on a.user_id=u.id
-                             join cash_reg cr on a.cash_register_id=cr.id
-                             join outlet o on cr.outlet_id=o.id                              
-                     where u.role = ? and
-                           cr.outlet_id = ? and
-                           STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') >= ? AND STR_TO_DATE(a.arrival_date, '%Y-%m-%d %H:%i:%s') <= ?";                
-          
-          $rs =  $this->m_model->execSQL($query, [$role, $outlet, $firstDate, $lastDate])->result_array();
-
-        }  
-        
-        //$rsLoc = $this->getLocation($rs[0]['arrival_latitude'], $rs[0]['arrival_longitude']);  
-        
-        foreach ($rs as $list) {
-           $rsLocArr = $this->getLocation($list['arrival_latitude'], $list['arrival_longitude']);
-           $rsLocDep = $this->getLocation($list['departure_latitude'], $list['departure_longitude']);
-           $arrsLocArr = json_decode($rsLocArr);
-           $arrsLocDep = json_decode($rsLocDep);
-           
-           $arrival_address = $arrsLocArr->display_name;
-           $departure_address = $arrsLocDep->display_name;
-
-           $rss [] = [
-            "attedance_id"        =>  $list['id'],
-            "user_id"             =>  $list['user_id'],
-            "cash_register_id"    =>  $list['cash_register_id'],
-            "arrival_date"        =>  $list['arrival_date'],
-            "departure_date"      =>  $list['departure_date'],
-            "arrival_latitude"    =>  $list['arrival_latitude'],
-            "arrival_longitude"   =>  $list['arrival_longitude'],
-            "departure_latitude"  =>  $list['departure_latitude'],
-            "departure_longitude" =>  $list['departure_longitude'],
-            "arrival_address"     =>  $arrival_address,
-            "departure_address"   =>  $departure_address,
-            "first_name"          =>  $list['first_name'],
-            "lastname"            =>  $list['lastname'],
-            "outlet_id"           =>  $list['outlet_id'],
-            "outlet_address"      =>  $list['outlet_address'],
-           ];    
-        }
-      
-      if (!empty($rs)){  
-          $result = [
-             'status' => true,
-             'message'  => 'data ditemukan',
-             'data'      => $rss,
-          ]; 
-          
-      }else{
-          $result = [
-             'status' => false,
-             'message'  => 'data tidak ditemukan / range date maximal '.$rangedate,
-             'data'      => [],
-          ];
-      }
-
-        //var_dump($arrsLocArr->display_name);
-         $this->response($result, REST_Controller::HTTP_OK);       
+    if ($role === '' || $outlet === '' || $firstDate === '' || $lastDate === '') {
+        return $this->response([
+            'status'  => false,
+            'message' => 'Parameter wajib: role, outlet, firstdate, lastdate'
+        ], REST_Controller::HTTP_BAD_REQUEST);
     }
+
+    // Normalize date range to DATETIME (assumes a.arrival_date is DATETIME)
+    $firstDate = $firstDate . ' 00:00:00';
+    $lastDate  = $lastDate  . ' 23:59:59';
+
+    // --- Optimized Query: use Query Builder, indexes, and pagination ---
+    $this->db->start_cache();
+    $this->db->from('attedance a');
+    $this->db->join('user u', 'a.user_id = u.id');
+    $this->db->join('cash_reg cr', 'a.cash_register_id = cr.id');
+    $this->db->join('outlet o', 'cr.outlet_id = o.id');
+    $this->db->where('u.role', $role);
+    $this->db->where('cr.outlet_id', $outlet);
+    $this->db->where('a.arrival_date >=', $firstDate);
+    $this->db->where('a.arrival_date <=', $lastDate);
+    $this->db->stop_cache();
+
+    // Count total (for pagination UI; uses same cached where/join)
+    $total = $this->db->count_all_results('', false);
+
+    $this->db->select('a.id, a.arrival_date, a.departure_date, u.first_name, u.lastname, o.id AS outlet_id, o.outlet_address');
+    $this->db->order_by('a.arrival_date', 'DESC');
+    $this->db->limit($limit, $offset);
+    $rows = $this->db->get()->result_array();
+    $this->db->flush_cache();
+
+    return $this->response([
+        'status' => true,
+        'data'   => $rows,
+        'meta'   => [
+            'total'  => (int)$total,
+            'limit'  => (int)$limit,
+            'offset' => (int)$offset,
+        ]
+    ], REST_Controller::HTTP_OK);
+}
 
 
    function transaction_outlet_refund_get()
@@ -226,7 +188,7 @@ class Report extends REST_Controller
                           ? IS NULL OR ? = '' OR cr.open_by = ?
                       )";                
 
-            $rs =  $this->m_model->execSQL($query, [$outlet, $firstDate, $lastDate, $user_cashier_id, $user_cashier_id, $user_cashier_id])->result_array();
+            $rs =  $this->db->query($query, [$outlet, $firstDate, $lastDate, $user_cashier_id, $user_cashier_id, $user_cashier_id])->result_array();
       }  
       
       if (!empty($rs)){  
@@ -272,14 +234,14 @@ class Report extends REST_Controller
                   AND tto.transaction_date >= CURDATE() - INTERVAL 5 DAY
                   AND tto.transaction_date <  CURDATE() + INTERVAL 1 DAY";
 
-        $data = $this->m_model->execSQL($sql)->result_array();
+        $data = $this->db->query($sql)->result_array();
 
         $sql2 = "SELECT id 
                   FROM cash_reg 
                   WHERE outlet_id= ?
                     AND ifnull(close_by,0) = 0";
 
-        $rscr = $this->m_model->execSQL($sql2, [$outlet])->row();
+        $rscr = $this->db->query($sql2, [$outlet])->row();
         $cash_register_id = $rscr->id;
 
         $rs = (object)[
@@ -477,7 +439,7 @@ class Report extends REST_Controller
            break;
       }                    
        
-        $rs =  $this->m_model->execSQL($query, $params)->result_array();
+        $rs =  $this->db->query($query, $params)->result_array();
         
       
       if (!empty($rs)){  
@@ -621,7 +583,7 @@ class Report extends REST_Controller
                        $outlet, $firstDate, $lastDate, $firstDate, $lastDate, $firstDate, $lastDate
                      ];
 
-           $recordset =  $this->m_model->execSQL($query, $params)->result_array();
+           $recordset =  $this->db->query($query, $params)->result_array();
            $rs = $this->buildTree($recordset, 'parent_id', 'id');  
            
            //$rs = $this->getDetail($recordset);
@@ -773,7 +735,7 @@ class Report extends REST_Controller
                        $outlet, $firstDate, $lastDate, $firstDate, $lastDate, $firstDate, $lastDate
                      ];
 
-           $recordset =  $this->m_model->execSQL($query, $params)->result_array();
+           $recordset =  $this->db->query($query, $params)->result_array();
            $rs = $this->buildTree($recordset, 'parent_id', 'id');  
            //$rs = $this->getDetail($recordset); 
 
@@ -828,7 +790,7 @@ class Report extends REST_Controller
                         o.id = ? and opo.doctype = 'PO' and ifnull(opol.pending_act,0) != 6 and ifnull(aopolf.step,0) = 0     
                 ORDER by opo.purchase_date DESC";
 
-        $rs =  $this->m_model->execSQL($query, [$outlet, $outlet])->result_array();
+        $rs =  $this->db->query($query, [$outlet, $outlet])->result_array();
         
       
       if (!empty($rs)){  
@@ -933,7 +895,7 @@ class Report extends REST_Controller
                           $firstDate, $lastDate, $firstDate, $lastDate
                         ];
 
-              $rs =  $this->m_model->execSQL($query, $params)->result_array();     
+              $rs =  $this->db->query($query, $params)->result_array();     
 
               // $final_sql = get_interpolated_query($this->db, $query, $params);       
 
@@ -1049,8 +1011,8 @@ class Report extends REST_Controller
                                      $firstDate, $lastDate
                                   ];    
 
-                            $rows1 = $this->m_model->execSQL($sql1, $params1)->result_array();
-                            $rows2 = $this->m_model->execSQL($sql2, $params2)->result_array();
+                            $rows1 = $this->db->query($sql1, $params1)->result_array();
+                            $rows2 = $this->db->query($sql2, $params2)->result_array();
 
 
          //===================================================================================================================//
@@ -1245,7 +1207,7 @@ class Report extends REST_Controller
                                       $firstDate, $lastDate
                                   ];
 
-                          $rows = $this->m_model->execSQL($query2, $params3)->result_array();
+                          $rows = $this->db->query($query2, $params3)->result_array();
                           // $final_sql = get_interpolated_query($this->db, $query2, $params3);
                             
                           
@@ -1285,8 +1247,8 @@ class Report extends REST_Controller
         //===================================================================================================================//    
 
           if (strpos($outlet,",") == true) {
-                // $rs1 =  $this->m_model->execSQL($query)->result_array();
-                //$rs2 =  $this->m_model->execSQL($query2)->result_array();
+                // $rs1 =  $this->db->query($query)->result_array();
+                //$rs2 =  $this->db->query($query2)->result_array();
               
                 //=================================Array Parent Child Tanpa Field Yang Sama=======================================//
                 if (!empty($rs1)){
@@ -1307,8 +1269,8 @@ class Report extends REST_Controller
                 //================================Array Parent Child Tanpa Field Yang Sama========================================// 
           
           }else{
-                // $rs1 =  $this->m_model->execSQL($query)->row();
-                //$rs2 =  $this->m_model->execSQL($query2)->result_array();
+                // $rs1 =  $this->db->query($query)->row();
+                //$rs2 =  $this->db->query($query2)->result_array();
                 
                 //=================================Array Parent Child Tanpa Field Yang Sama=======================================//
                 if (!empty($rs1)){
@@ -1405,7 +1367,7 @@ class Report extends REST_Controller
                         ];
 
               
-              $rs =  $this->m_model->execSQL($query, $params)->result_array(); 
+              $rs =  $this->db->query($query, $params)->result_array(); 
 
               // $final_sql = get_interpolated_query($this->db, $query, $params);
           
@@ -1436,7 +1398,7 @@ class Report extends REST_Controller
                          
                       ];
               
-              $rs =  $this->m_model->execSQL($query, $params)->result_array(); 
+              $rs =  $this->db->query($query, $params)->result_array(); 
 
           break;
           case "grafik":
@@ -1456,7 +1418,7 @@ class Report extends REST_Controller
 
               $params = [$outlet, $shipment, $shipment, $shipment];
 
-              $result = $this->m_model->execSQL($query, $params)->result_array();
+              $result = $this->db->query($query, $params)->result_array();
 
               $items = [];
               $total_payment_amount_all = 0;
@@ -1551,7 +1513,7 @@ class Report extends REST_Controller
                              WHEN $firstDate = ''and $lastDate = '' then STR_TO_DATE(tto.transaction_date, '%Y-%m-%d %H:%i:%s') <= NOW()
                         END";
             
-            $data['data'] =  $this->m_model->execSQL($query)->result_array();
+            $data['data'] =  $this->db->query($query)->result_array();
             
             $this->load->view('api_report/report/v_excel_so', $data);            
                  
@@ -1863,7 +1825,7 @@ class Report extends REST_Controller
                               Group by y.ItemCode, y.ItemName
                             ) as z";
 
-            $this->m_model->execSQL($query);
+            $this->db->query($query);
 
             $query1 = "SELECT t.start_date, t.end_date, t.outlet_id, y.first_name, y.product_id, y.product_category_id, y.product_name, y.total_qty_sold, y.total_payment_amount, t.balance
                         FROM (
@@ -1904,15 +1866,15 @@ class Report extends REST_Controller
                  
             //$query2 = "SELECT * FROM Temp";                      
             
-            //$rs =  $this->m_model->execSQL($query2)->result_array();
+            //$rs =  $this->db->query($query2)->result_array();
             // var_dump($query1);
 
-            $data['data'] =  $this->m_model->execSQL($query1)->result_array();
+            $data['data'] =  $this->db->query($query1)->result_array();
             
             $this->load->view('api_report/report/v_excel_product', $data);
             
             $sql5 = "DROP TABLE Temp";
-            $this->m_model->execSQL($sql5);
+            $this->db->query($sql5);
       
               
           break;            
@@ -1958,7 +1920,7 @@ class Report extends REST_Controller
                 // Bind parameters
         $params = [$firstDate, $lastDate, $outlet, $firstDate, $lastDate, $outlet];
 
-        $rs =  $this->m_model->execSQL($query, $params)->result_array();
+        $rs =  $this->db->query($query, $params)->result_array();
         
       
       if (!empty($rs)){  
@@ -2006,7 +1968,7 @@ class Report extends REST_Controller
             
             ORDER by total_qty_sold DESC
             Limit 4"; 
-        $rs =  $this->m_model->execSQL($query)->result_array();
+        $rs =  $this->db->query($query)->result_array();
         
       
       if (!empty($rs)){  
@@ -2054,7 +2016,7 @@ class Report extends REST_Controller
             
             ORDER by total_qty_sold ASC
             Limit 4"; 
-        $rs =  $this->m_model->execSQL($query)->result_array();
+        $rs =  $this->db->query($query)->result_array();
         
       
       if (!empty($rs)){  
@@ -2115,16 +2077,16 @@ class Report extends REST_Controller
                   ) as x
                    group by x.purchase_day";
 
-                $this->m_model->execSQL($query, [$outlet, $firstDate, $lastDate]);
+                $this->db->query($query, [$outlet, $firstDate, $lastDate]);
 
                 $query2 = "SELECT * FROM Temp";
                 $query3 = "SELECT sum(payment_amount) as total_payment_amount FROM Temp"; 
 
-                $data['dataFinanceLine'] = $this->m_model->execSQL($query2)->result_array();
-                $data['dataFinanceTotal'] = $this->m_model->execSQL($query3)->row(); 
+                $data['dataFinanceLine'] = $this->db->query($query2)->result_array();
+                $data['dataFinanceTotal'] = $this->db->query($query3)->row(); 
 
                 $sql5 = "DELETE FROM Temp";
-                $this->m_model->execSQL($sql5);
+                $this->db->query($sql5);
 
 
                 foreach($data['dataFinanceLine'] as $list) {
@@ -2221,8 +2183,8 @@ class Report extends REST_Controller
         
 
 
-            $data['dataSekretaris'] = $this->m_model->execSQL($query, [$outlet, $firstDate, $lastDate, $outlet, $firstDate, $lastDate])->result_array();
-            $data['fieldSekretaris'] = $this->m_model->execSQL($query, [$outlet, $firstDate, $lastDate, $outlet, $firstDate, $lastDate])->list_fields();                   
+            $data['dataSekretaris'] = $this->db->query($query, [$outlet, $firstDate, $lastDate, $outlet, $firstDate, $lastDate])->result_array();
+            $data['fieldSekretaris'] = $this->db->query($query, [$outlet, $firstDate, $lastDate, $outlet, $firstDate, $lastDate])->list_fields();                   
            
             foreach($data['dataSekretaris'] as $list) {
                $labelSekretaris[] = ($list['Warehouse_Name']);
