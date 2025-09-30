@@ -82,7 +82,7 @@ class Report extends REST_Controller
   }
 
   //=========================================================ANDROID=======================================================//   
-   function attedance_employee_get()
+       function attedance_employee_get()
 {
     // --- Read & validate inputs ---
     $role      = trim((string)($this->input->get('role') ?? ''));
@@ -122,15 +122,56 @@ class Report extends REST_Controller
     // Count total (for pagination UI; uses same cached where/join)
     $total = $this->db->count_all_results('', false);
 
-    $this->db->select('a.id, a.arrival_date, a.departure_date, u.first_name, u.lastname, o.id AS outlet_id, o.outlet_address');
+    $this->db->select('a.id, a.user_id, a.cash_register_id, a.arrival_date, a.departure_date, a.arrival_latitude, a.arrival_longitude, a.departure_latitude, a.departure_longitude, u.first_name, u.lastname, o.id AS outlet_id, o.outlet_address');
     $this->db->order_by('a.arrival_date', 'DESC');
     $this->db->limit($limit, $offset);
     $rows = $this->db->get()->result_array();
     $this->db->flush_cache();
 
+    // Enrich with geocoded addresses (keep same output shape as your old loop)
+    $rss = [];
+    foreach ($rows as $list) {
+        $arrival_address = '';
+        $departure_address = '';
+
+        if (!empty($list['arrival_latitude']) && !empty($list['arrival_longitude'])) {
+            $rsLocArr  = $this->getLocation($list['arrival_latitude'], $list['arrival_longitude']);
+            $arrsLocArr = json_decode($rsLocArr);
+            if (is_object($arrsLocArr) && isset($arrsLocArr->display_name)) {
+                $arrival_address = $arrsLocArr->display_name;
+            }
+        }
+
+        if (!empty($list['departure_latitude']) && !empty($list['departure_longitude'])) {
+            $rsLocDep  = $this->getLocation($list['departure_latitude'], $list['departure_longitude']);
+            $arrsLocDep = json_decode($rsLocDep);
+            if (is_object($arrsLocDep) && isset($arrsLocDep->display_name)) {
+                $departure_address = $arrsLocDep->display_name;
+            }
+        }
+
+        $rss[] = [
+            "attedance_id"        =>  $list['id'],
+            "user_id"             =>  $list['user_id'],
+            "cash_register_id"    =>  $list['cash_register_id'],
+            "arrival_date"        =>  $list['arrival_date'],
+            "departure_date"      =>  $list['departure_date'],
+            "arrival_latitude"    =>  $list['arrival_latitude'],
+            "arrival_longitude"   =>  $list['arrival_longitude'],
+            "departure_latitude"  =>  $list['departure_latitude'],
+            "departure_longitude" =>  $list['departure_longitude'],
+            "arrival_address"     =>  $arrival_address,
+            "departure_address"   =>  $departure_address,
+            "first_name"          =>  $list['first_name'],
+            "lastname"            =>  $list['lastname'],
+            "outlet_id"           =>  $list['outlet_id'],
+            "outlet_address"      =>  $list['outlet_address'],
+        ];
+    }
+
     return $this->response([
         'status' => true,
-        'data'   => $rows,
+        'data'   => $rss,
         'meta'   => [
             'total'  => (int)$total,
             'limit'  => (int)$limit,

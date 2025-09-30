@@ -1570,7 +1570,7 @@ class Report extends REST_Controller
                  
           break;
           case "product":
-            $query .= "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as ";
+            //$query .= "CREATE TEMPORARY TABLE IF NOT EXISTS Temp as ";
             $query .= "SELECT * 
                        FROM ( 
                                SELECT CASE 
